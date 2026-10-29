@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { INK, NUTRIENT, toISO, today, BF_SCALE, ACTIVITY, plDate , kb, DECIMAL_RE, parseDecimal } from "../lib/ui.js";
-import { IconBtn, DeleteBtn } from "../components/buttons.jsx";
+import { IconBtn, DeleteBtn, DeleteTextBtn } from "../components/buttons.jsx";
 import { TabIntro } from "../components/TabIntro.jsx";
 import { FormulaPanel } from "../components/FormulaPanel.jsx";
 import { NutrientRings, MeasurementChart } from "../components/charts.jsx";
@@ -15,29 +15,30 @@ import { FOOD_CATEGORIES } from "../../../shared/foodCategories.mjs";
 const FIELD={width:"100%",boxSizing:"border-box",minWidth:0,background:"#0a0a0a",border:"1px solid #333",borderRadius:8,padding:"9px 12px",color:"#fff",fontSize:14,outline:"none"};
 
 export default function CaloriesTab(){
-  const { foodCats, addFood, addMeasurement, bf, bfCol, bmiInfo, bmiTab, bmiVal, calDate, calcAll, chartMetric, closeCustomForm, closeModal, customForm, dailyTotals, dayGroups, dayLoading, deleteCatalogFood, deleteMeasurement, editFoodId, editGramsId, deleteRecipe, dishes, editGramsVal, ensureYear, error, filtered, foodTab, foodsTruncated, importOff, offCat, setOffCat, grams, gramsNum, toggleDish, isMobile, isWide, measForm, measurements, modal, n1, offInfo, offLoading, offQuery, offResults, openGroups, profile, removeEntry, saveCustomFood, saveGrams, search, searchOff, selCat, selFood, serverProfile, setBmiTab, setCalDate, setChartMetric, setCustomForm, setEditGramsId, setEditGramsVal, setError, setGrams, setMeasForm, setFoodTab, setModal, setOffInfo, setOffQuery, setOffResults, setOpenGroups, setProfile, setSearch, setSelCat, setSelFood, setShowCustomForm, setShowMeasForm, showCustomForm, showMeasForm, startEditFood, tdee, todayEntries, totToday }=useApp();
+  const { foodCats, addFood, addMeasurement, bf, bfCol, bmiInfo, bmiTab, bmiVal, calDate, calcAll, chartMetric, closeCustomForm, closeModal, customForm, dailyTotals, dayGroups, dayLoading, deleteCatalogFood, deleteMeasurement, editFoodId, editGramsId, dishes, editGramsVal, ensureYear, error, filtered, foodTab, foodsTruncated, importOff, offCat, setOffCat, grams, gramsNum, isMobile, isWide, measForm, measurements, modal, n1, offInfo, offLoading, offQuery, offResults, openGroups, profile, removeEntry, saveCustomFood, saveGrams, search, searchOff, selCat, selFood, serverProfile, setBmiTab, setCalDate, setChartMetric, setCustomForm, setEditGramsId, setEditGramsVal, setError, setGrams, setMeasForm, setFoodTab, setModal, setOffInfo, setOffQuery, setOffResults, setOpenGroups, setProfile, setSearch, setSelCat, setSelFood, setShowCustomForm, setShowMeasForm, showCustomForm, showMeasForm, startEditFood, tdee, todayEntries, totToday }=useApp();
   // Edytor przepisu: null = zamknięty, {} = nowy, obiekt dania = edycja.
   const [recipeEd,setRecipeEd]=useState(null);
   // Samo „," albo „." przechodzi przez filtr pola, ale liczbą nie jest.
-  const customOk=customForm.name.trim()!==""&&customForm.cat!==""&&customForm.cal!==""&&Number.isFinite(parseDecimal(customForm.cal));
-  // Własne i pobrane z Open Food Facts da się poprawić i skasować;
-  // wbudowanych i przepisów (te mają własny edytor) — nie.
-  const editable=f=>f.source==="custom"||f.source==="off";
+  // Produkt z bazy wbudowanej: wartości tylko do odczytu, zapis zmienia
+  // wyłącznie oznaczenie „gotowe danie".
+  const ro=!!(editFoodId&&customForm.builtin);
+  const customOk=ro||customForm.name.trim()!==""&&customForm.cat!==""&&customForm.cal!==""&&Number.isFinite(parseDecimal(customForm.cal));
   // Formularz produktu: nowy (zakładka „Nowy") albo edycja pozycji katalogu.
   const productForm=(
     <div style={{background:"#0a0a0a",borderRadius:12,padding:14,marginBottom:12,border:"1px solid #2a2a2a"}}>
-      <div style={{fontSize:13,fontWeight:700,color:"#c084fc",marginBottom:2}}>{editFoodId?"Edycja produktu (na 100g)":"Nowy produkt (na 100g)"}</div>
+      <div style={{fontSize:13,fontWeight:700,color:"#c084fc",marginBottom:2}}>{ro?"Produkt z bazy (na 100g)":editFoodId?"Edycja produktu (na 100g)":"Nowy produkt (na 100g)"}</div>
       <div style={{fontSize:11,color:INK.soft,marginBottom:10}}>
-        {editFoodId
+        {ro?"Wartości z bazy wbudowanej są wspólne dla wszystkich i nie da się ich zmienić — tylko oznaczenie gotowego dania."
+          :editFoodId
           ?"Zmiana dotyczy katalogu. Wpisy już dodane do dziennika zostają z wartościami z chwili dodania."
           :"Wymagane są nazwa, kategoria i kalorie. Puste pole składnika liczy się jako zero."}
       </div>
       {/* Dwa pola w rzędzie, w kolejności jak na etykiecie produktu:
           kcal, tłuszcze / węglowodany, błonnik / białko, sól */}
-      <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8}}>
-        <input placeholder="Nazwa" aria-label="Nazwa" value={customForm.name} onChange={e=>setCustomForm(f=>({...f,name:e.target.value}))}
+      <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8,opacity:ro?.55:1}}>
+        <input placeholder="Nazwa" aria-label="Nazwa" disabled={ro} value={customForm.name} onChange={e=>setCustomForm(f=>({...f,name:e.target.value}))}
           style={{gridColumn:"1/-1",padding:"8px 12px",borderRadius:8,border:"1px solid #333",background:"#161616",color:"#fff",fontSize:13,outline:"none"}}/>
-        <select aria-label="Kategoria" value={customForm.cat} onChange={e=>setCustomForm(f=>({...f,cat:e.target.value}))}
+        <select aria-label="Kategoria" disabled={ro} value={customForm.cat} onChange={e=>setCustomForm(f=>({...f,cat:e.target.value}))}
           style={{gridColumn:"1/-1",padding:"8px 12px",borderRadius:8,border:"1px solid #333",background:"#161616",
             color:customForm.cat?"#fff":INK.muted,fontSize:13,outline:"none",minHeight:isMobile?44:36}}>
           <option value="" disabled>Kategoria…</option>
@@ -50,12 +51,21 @@ export default function CaloriesTab(){
           ["Białko (g)","p",NUTRIENT.protein],["Sól (g)","s",NUTRIENT.salt]].map(([label,key,color])=>(
           <label key={key} style={{display:"flex",flexDirection:"column",gap:3,minWidth:0,fontSize:11,color}}>
             {label}
-            <input type="text" inputMode="decimal" autoComplete="off" placeholder="0" aria-label={label} value={customForm[key]}
+            <input type="text" inputMode="decimal" autoComplete="off" placeholder="0" aria-label={label} disabled={ro} value={customForm[key]}
               onChange={e=>{const v=e.target.value;if(DECIMAL_RE.test(v))setCustomForm(f=>({...f,[key]:v}));}}
               style={{padding:"8px 12px",borderRadius:8,border:`1px solid ${customForm[key]!==""?color+"66":"#333"}`,background:"#161616",color:"#fff",fontSize:13,outline:"none"}}/>
           </label>
         ))}
       </div>
+      {/* Opcje, które wcześniej siedziały w wierszu katalogu: oznaczenie
+          gotowego dania (zapisuje się razem z formularzem) i kasowanie. */}
+      {editFoodId&&(
+        <button type="button" aria-pressed={!!customForm.dish} onClick={()=>setCustomForm(f=>({...f,dish:!f.dish}))}
+          style={{width:"100%",minHeight:44,marginTop:10,borderRadius:8,cursor:"pointer",fontWeight:600,fontSize:13,
+            background:customForm.dish?"#10231d":"#161616",border:`1px solid ${customForm.dish?"#5DCAA5":"#333"}`,color:customForm.dish?"#5DCAA5":"#999"}}>
+          🍲 {customForm.dish?"Gotowe danie — widoczne w „Dania”":"Oznacz jako gotowe danie"}
+        </button>
+      )}
       <div style={{display:"flex",gap:8,marginTop:10}}>
         <button onClick={saveCustomFood} disabled={!customOk}
           style={{flex:1,padding:"9px",borderRadius:8,border:"none",
@@ -66,6 +76,11 @@ export default function CaloriesTab(){
         </button>
         <button onClick={closeCustomForm} style={{background:"#222",border:"1px solid #444",borderRadius:8,color:"#aaa",padding:"9px 16px",fontSize:13,cursor:"pointer"}}>Anuluj</button>
       </div>
+      {editFoodId&&!ro&&(
+        <div style={{marginTop:10}}>
+          <DeleteTextBtn onDelete={()=>deleteCatalogFood(editFoodId)} label="Usuń produkt z katalogu"/>
+        </div>
+      )}
     </div>
   );
   const entryActions=e=>editGramsId===e.id?(
@@ -497,7 +512,7 @@ export default function CaloriesTab(){
           </div>
             </>
           )}
-          {foodTab==="local"&&editFoodId&&productForm}
+          {(foodTab==="local"||foodTab==="dish")&&editFoodId&&productForm}
           {/* Serwer oddaje najwyżej `limit` produktów. Bez tej linijki katalog
               urywałby się po cichu i wyglądało to jak brakujący produkt. */}
           {foodTab==="local"&&foodsTruncated&&(
@@ -523,45 +538,31 @@ export default function CaloriesTab(){
                     (44 px na telefonie, szerzej przy „Na pewno?") — 10% z 360 px
                     to za mało na cel dotyku, więc wtedy resztę bierze opis.
                     minmax(0,…) — długa nazwa nie rozpycha wiersza poza kartę. */}
-                <div style={{display:"grid",gridTemplateRows:"1fr 1fr",rowGap:4,minWidth:0}}>
-                  {/* Górna połowa: nazwa, kategoria i skąd produkt jest w bazie. */}
-                  <div style={{minWidth:0}}>
-                    {/* Nazwa w jednej linii, nadmiar ucięty „…" — pełna w dymku.
-                        Znaczek źródła się nie kurczy, więc zostaje widoczny. */}
-                    <div style={{fontWeight:600,fontSize:13,display:"flex",alignItems:"center",gap:6,minWidth:0}}>
-                      <span title={f.name} style={{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.name}</span>
-                      {f.source==="builtin"&&<span style={{fontSize:10,background:"#444",color:"#ddd",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>BAZA</span>}
-                      {f.source==="custom"&&<span style={{fontSize:10,background:"#c084fc",color:"#000",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>WŁASNY</span>}
-                      {(f.source==="off"||f.offCode)&&<span style={{fontSize:10,background:"#667eea",color:"#000",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>OFF</span>}
-                      {f.source==="recipe"&&<span style={{fontSize:10,background:"#5DCAA5",color:"#06231a",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>PRZEPIS</span>}
-                    </div>
-                    <div style={{fontSize:11,color:INK.muted,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.category}</div>
+                {/* Jeden kontener, dwie linie: 1) nazwa, źródło, kategoria,
+                    2) makroskładniki na 100 g. Obie linie bez zawijania — nadmiar
+                    ucięty „…", pełna nazwa w dymku. */}
+                <div style={{minWidth:0,alignSelf:"center"}}>
+                  <div style={{fontSize:13,display:"flex",alignItems:"center",gap:6,minWidth:0}}>
+                    <span title={f.name} style={{fontWeight:600,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.name}</span>
+                    {f.source==="builtin"&&<span style={{fontSize:10,background:"#444",color:"#ddd",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>BAZA</span>}
+                    {f.source==="custom"&&<span style={{fontSize:10,background:"#c084fc",color:"#000",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>WŁASNY</span>}
+                    {(f.source==="off"||f.offCode)&&<span style={{fontSize:10,background:"#667eea",color:"#000",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>OFF</span>}
+                    {f.source==="recipe"&&<span style={{fontSize:10,background:"#5DCAA5",color:"#06231a",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>PRZEPIS</span>}
+                    {/* Kategoria kurczy się pierwsza — nazwa jest ważniejsza. */}
+                    <span style={{fontSize:11,color:INK.muted,minWidth:0,flexShrink:4,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.category}</span>
                   </div>
-                  {/* Dolna połowa: wszystkie makroskładniki na 100 g. */}
-                  <div style={{fontSize:11,color:INK.muted,display:"flex",flexWrap:"wrap",columnGap:8,alignContent:"start"}}>
+                  <div style={{fontSize:11,color:INK.muted,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
                     <span style={{fontWeight:700,color:NUTRIENT.kcal}}>{f.kcal} kcal</span>
-                    <span>B:{n1(f.proteinG)}g</span>
-                    <span>W:{n1(f.carbsG)}g</span>
-                    <span>T:{n1(f.fatG)}g</span>
-                    <span>Bł:{n1(f.fiberG)}g</span>
-                    <span>Sól:{n1(f.saltG)}g</span>
+                    {` · B:${n1(f.proteinG)}g W:${n1(f.carbsG)}g T:${n1(f.fatG)}g Bł:${n1(f.fiberG)}g Sól:${n1(f.saltG)}g`}
                   </div>
                 </div>
-                {/* Prawa część: przyciski jeden pod drugim. Ikonki 23 px (domyślnie 26),
-                    pole dotyku bez zmian — 44 px na telefonie to cel palca.
-                    Bez przerwy między nimi: pola dotyku i tak mają margines wokół ikonki. */}
-                <div style={{display:"flex",flexDirection:"column",alignItems:"flex-end"}}>
-                  {/* Oznaczenie „to jest danie" — moje przypisanie z katalogu to
-                      tylko punkt wyjścia, musi dać się poprawić jednym dotknięciem. */}
-                  {foodTab!=="new"&&f.source!=="recipe"&&(
-                    <IconBtn size={23} onClick={()=>toggleDish(f.id,!f.isDish)}
-                      title={f.isDish?"To nie jest gotowe danie":"Oznacz jako gotowe danie"}
-                      bg={f.isDish?"#10231d":"#1a1a1a"} border={f.isDish?"#5DCAA5":"#333"} color={f.isDish?"#5DCAA5":"#777"}>🍲</IconBtn>
-                  )}
-                  {f.source==="recipe"&&<IconBtn size={23} onClick={()=>setRecipeEd(f)} title="Edytuj przepis" bg="#1c2030" border="#2f3550" color="#8fa6e8">✎</IconBtn>}
-                  {f.source==="recipe"&&<DeleteBtn size={23} onDelete={()=>deleteRecipe(f.id)} title="Usuń przepis"/>}
-                  {foodTab==="local"&&editable(f)&&<IconBtn size={23} onClick={()=>startEditFood(f)} title="Edytuj produkt" bg={editFoodId===f.id?"#2a1a3a":"#1c2030"} border={editFoodId===f.id?"#c084fc":"#2f3550"} color={editFoodId===f.id?"#c084fc":"#8fa6e8"}>✎</IconBtn>}
-                  {foodTab==="local"&&editable(f)&&<DeleteBtn size={23} onDelete={()=>deleteCatalogFood(f.id)} title="Usuń produkt z katalogu"/>}
+                {/* Prawa część: tylko edycja. Oznaczenie dania i kasowanie są
+                    w widoku edycji — trzy przyciski w pionie wyznaczały
+                    wysokość wiersza. Przepis ma własny edytor. */}
+                <div style={{display:"flex",flexDirection:"column",alignItems:"flex-end",justifyContent:"center"}}>
+                  {foodTab!=="new"&&(f.source==="recipe"
+                    ?<IconBtn size={23} onClick={()=>setRecipeEd(f)} title="Edytuj przepis" bg="#1c2030" border="#2f3550" color="#8fa6e8">✎</IconBtn>
+                    :<IconBtn size={23} onClick={()=>startEditFood(f)} title="Edytuj produkt" bg={editFoodId===f.id?"#2a1a3a":"#1c2030"} border={editFoodId===f.id?"#c084fc":"#2f3550"} color={editFoodId===f.id?"#c084fc":"#8fa6e8"}>✎</IconBtn>)}
                 </div>
               </div>
             ))}

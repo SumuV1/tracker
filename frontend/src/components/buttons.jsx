@@ -39,6 +39,23 @@ export function DeleteBtn({onDelete,title="Usuń",size=26}){
   return <IconBtn onClick={()=>setArmed(true)} title={title} size={size} bg="#3a1a1a" border="#6b2020" color="#f87171">✕</IconBtn>;
 }
 
+// To samo dwukrokowe kasowanie w wersji z napisem — do formularzy edycji,
+// gdzie samo ✕ obok „Anuluj" czytałoby się jak zamknięcie.
+export function DeleteTextBtn({onDelete,label="Usuń"}){
+  const [armed,setArmed]=useState(false);
+  useEffect(()=>{
+    if(!armed)return;
+    const t=setTimeout(()=>setArmed(false),4000);
+    return()=>clearTimeout(t);
+  },[armed]);
+  return(
+    <button type="button" onClick={()=>{if(armed){setArmed(false);onDelete();}else setArmed(true);}}
+      style={{width:"100%",minHeight:44,borderRadius:8,cursor:"pointer",fontWeight:700,fontSize:13,
+        background:armed?"#6b2020":"transparent",border:`1px solid ${armed?"#f87171":"#6b2020"}`,color:armed?"#fff":"#f87171"}}>
+      {armed?"Na pewno? Dotknij ponownie":`🗑 ${label}`}
+    </button>
+  );
+}
 
 export function makeSel(active,size=TILE){return{background:active?"#fff":"#1a1a1a",color:active?"#000":"#aaa",border:"none",borderRadius:7,cursor:"pointer",fontWeight:active?700:400,fontSize:size<34?11.5:13,textAlign:"center",width:size,height:size,flexShrink:0,transition:"background 0.15s"};}
 

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { MOBILE, useMedia, INK, MONO, NUTRIENT, kb } from "../lib/ui.js";
 import { useApp } from "../lib/appContext.js";
 import { api } from "../api.js";
+import { DeleteTextBtn } from "../components/buttons.jsx";
 
 // Kompozytor przepisu: z kilku produktów katalogu robi jedno danie z policzonymi
 // kaloriami i makro. Liczby na ekranie są podglądem — wiążące są te, które
@@ -82,7 +83,7 @@ function Picker({ onPick, onClose }) {
 
 export default function RecipeEditor({ initial, onClose }) {
   const isMobile = useMedia(MOBILE);
-  const { saveRecipe } = useApp();
+  const { saveRecipe, deleteRecipe } = useApp();
   const [name, setName] = useState(initial?.name || "");
   const [yieldTxt, setYieldTxt] = useState(initial?.yieldG != null ? String(initial.yieldG).replace(".", ",") : "");
   // Składniki edytowanego przepisu przychodzą jako { foodId, grams, name, kcal } —
@@ -227,6 +228,12 @@ export default function RecipeEditor({ initial, onClose }) {
             Anuluj
           </button>
         </div>
+        {/* Kasowanie przepisu przeniesione tu z wiersza katalogu. */}
+        {initial && (
+          <div style={{ marginTop: 10 }}>
+            <DeleteTextBtn onDelete={async () => { await deleteRecipe(initial.id); onClose(null); }} label="Usuń przepis" />
+          </div>
+        )}
       </div>
     </div>
   );

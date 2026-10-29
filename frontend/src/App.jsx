@@ -588,10 +588,13 @@ export default function App() {
     setCustomForm({name:"",cat:"",cal:"",p:"",c:"",f:"",fb:"",s:""});
     setShowCustomForm(false);setEditFoodId(null);
   };
+  // Edycja obejmuje też produkty z bazy wbudowanej — ich wartości są tylko
+  // do odczytu, ale oznaczenie „gotowe danie" da się zmienić tylko tutaj.
   const startEditFood=food=>{
     setEditFoodId(food.id);
     setCustomForm({name:food.name,cat:FOOD_CATEGORIES.includes(food.category)?food.category:"",cal:String(food.kcal),p:String(food.proteinG),
-      c:String(food.carbsG),f:String(food.fatG),fb:String(food.fiberG),s:String(food.saltG)});
+      c:String(food.carbsG),f:String(food.fatG),fb:String(food.fiberG),s:String(food.saltG),
+      builtin:food.source==="builtin",dish:!!food.isDish,dish0:!!food.isDish});
     setShowCustomForm(true);
   };
   // Produkt świeżo dodany do katalogu: przejście do katalogu z nim
@@ -601,7 +604,16 @@ export default function App() {
     setSelCat("Wszystkie");setSearch(row.name);setSelFood(row);setFoodTab("local");
   };
   const saveCustomFood=()=>run(async()=>{
-    const {name,cat,cal,p,c,f,fb,s}=customForm;
+    const {name,cat,cal,p,c,f,fb,s,builtin,dish,dish0}=customForm;
+    const dishChanged=!!editFoodId&&dish!==dish0;
+    if(editFoodId&&builtin){
+      if(dishChanged){
+        await api.setDish(editFoodId,dish);
+        await Promise.all([reloadDishes(),reloadFoods(foodQuery())]);
+      }
+      closeCustomForm();
+      return;
+    }
     const kcal=parseDecimal(cal);
     if(!name.trim()||!cat||cal===""||!Number.isFinite(kcal))return;
     // Błonnik i sól mają własne pierścienie i dzienne cele, więc produkt bez
@@ -613,9 +625,10 @@ export default function App() {
     // z chwili dodania i opisują zjedzony posiłek, a nie dzisiejszy katalog.
     if(editFoodId){
       const row=await api.patchFood(editFoodId,body);
+      if(dishChanged)await api.setDish(editFoodId,dish);
       // Zaznaczony produkt ma pokazywać poprawione wartości, nie stare.
-      if(selFood?.id===row.id)setSelFood(row);
-      await Promise.all([reloadFoods(foodQuery()),api.foodCategories().then(setFoodCats)]);
+      if(selFood?.id===row.id)setSelFood({...row,isDish:dish});
+      await Promise.all([reloadFoods(foodQuery()),api.foodCategories().then(setFoodCats),dishChanged&&reloadDishes()]);
       closeCustomForm();
     }else{
       const row=await api.addFood(body);
