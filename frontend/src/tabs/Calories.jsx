@@ -516,29 +516,32 @@ export default function CaloriesTab(){
               </div>
             )}
             {filtered.map(f=>(
-              <div key={f.offCode||f.id} {...kb(()=>{setSelFood(f);if(f.offCode)setOffCat(f.category);})} aria-pressed={!!selFood&&(selFood.offCode||selFood.id)===(f.offCode||f.id)} style={{padding:"10px 14px",cursor:"pointer",borderBottom:"1px solid #1a1a1a",background:selFood&&(selFood.offCode||selFood.id)===(f.offCode||f.id)?"#1a1030":"transparent",
+              <div key={f.offCode||f.id} {...kb(()=>{setSelFood(f);if(f.offCode)setOffCat(f.category);})} aria-pressed={!!selFood&&(selFood.offCode||selFood.id)===(f.offCode||f.id)} style={{padding:"8px 14px",cursor:"pointer",borderBottom:"1px solid #1a1a1a",background:selFood&&(selFood.offCode||selFood.id)===(f.offCode||f.id)?"#1a1030":"transparent",
                 display:"grid",gridTemplateColumns:"minmax(0,9fr) minmax(min-content,1fr)",columnGap:8}}>
                 {/* Wiersz 90/10: z lewej opis produktu, z prawej kolumna akcji.
                     Prawa kolumna nie schodzi poniżej szerokości przycisku
-                    (44 px na telefonie, szerzej przy „Na pewno?") — 10% z 360 px
-                    to za mało na cel dotyku, więc wtedy resztę bierze opis.
+                    (szerzej przy „Na pewno?") — 10% z 360 px to za mało,
+                    więc wtedy resztę bierze opis.
                     minmax(0,…) — długa nazwa nie rozpycha wiersza poza kartę. */}
-                <div style={{display:"grid",gridTemplateRows:"1fr 1fr",rowGap:4,minWidth:0}}>
+                {/* Góra i dół w naturalnej wysokości, nie w równych połowach:
+                    równe połowy rozciągały jedną linię makr do dwóch
+                    i zostawiały w wierszu puste pasy. */}
+                <div style={{display:"grid",gridTemplateRows:"auto auto",rowGap:2,alignContent:"start",minWidth:0}}>
                   {/* Górna połowa: nazwa, kategoria i skąd produkt jest w bazie. */}
                   <div style={{minWidth:0}}>
                     {/* Nazwa w jednej linii, nadmiar ucięty „…" — pełna w dymku.
                         Znaczek źródła się nie kurczy, więc zostaje widoczny. */}
-                    <div style={{fontWeight:600,fontSize:13,display:"flex",alignItems:"center",gap:6,minWidth:0}}>
+                    <div style={{fontWeight:600,fontSize:12,display:"flex",alignItems:"center",gap:6,minWidth:0}}>
                       <span title={f.name} style={{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.name}</span>
-                      {f.source==="builtin"&&<span style={{fontSize:10,background:"#444",color:"#ddd",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>BAZA</span>}
-                      {f.source==="custom"&&<span style={{fontSize:10,background:"#c084fc",color:"#000",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>WŁASNY</span>}
-                      {(f.source==="off"||f.offCode)&&<span style={{fontSize:10,background:"#667eea",color:"#000",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>OFF</span>}
-                      {f.source==="recipe"&&<span style={{fontSize:10,background:"#5DCAA5",color:"#06231a",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>PRZEPIS</span>}
+                      {f.source==="builtin"&&<span style={{fontSize:9,background:"#444",color:"#ddd",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>BAZA</span>}
+                      {f.source==="custom"&&<span style={{fontSize:9,background:"#c084fc",color:"#000",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>WŁASNY</span>}
+                      {(f.source==="off"||f.offCode)&&<span style={{fontSize:9,background:"#667eea",color:"#000",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>OFF</span>}
+                      {f.source==="recipe"&&<span style={{fontSize:9,background:"#5DCAA5",color:"#06231a",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>PRZEPIS</span>}
                     </div>
-                    <div style={{fontSize:11,color:INK.muted,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.category}</div>
+                    <div style={{fontSize:10,color:INK.muted,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.category}</div>
                   </div>
                   {/* Dolna połowa: wszystkie makroskładniki na 100 g. */}
-                  <div style={{fontSize:11,color:INK.muted,display:"flex",flexWrap:"wrap",columnGap:8,alignContent:"start"}}>
+                  <div style={{fontSize:10,color:INK.muted,display:"flex",flexWrap:"wrap",columnGap:6}}>
                     <span style={{fontWeight:700,color:NUTRIENT.kcal}}>{f.kcal} kcal</span>
                     <span>B:{n1(f.proteinG)}g</span>
                     <span>W:{n1(f.carbsG)}g</span>
@@ -547,21 +550,22 @@ export default function CaloriesTab(){
                     <span>Sól:{n1(f.saltG)}g</span>
                   </div>
                 </div>
-                {/* Prawa część: przyciski jeden pod drugim. Ikonki 23 px (domyślnie 26),
-                    pole dotyku bez zmian — 44 px na telefonie to cel palca.
-                    Bez przerwy między nimi: pola dotyku i tak mają margines wokół ikonki. */}
+                {/* Prawa część: przyciski jeden pod drugim. Ikonki 23 px, pole dotyku
+                    24 px zamiast 44 — trzy pola po 44 px wyznaczały wysokość wiersza
+                    i zostawiały pod tekstem puste linie. Gęstość listy wygrywa tu
+                    z wygodą kciuka; kasowanie i tak wymaga drugiego tapnięcia. */}
                 <div style={{display:"flex",flexDirection:"column",alignItems:"flex-end"}}>
                   {/* Oznaczenie „to jest danie" — moje przypisanie z katalogu to
                       tylko punkt wyjścia, musi dać się poprawić jednym dotknięciem. */}
                   {foodTab!=="new"&&f.source!=="recipe"&&(
-                    <IconBtn size={23} onClick={()=>toggleDish(f.id,!f.isDish)}
+                    <IconBtn size={23} hit={24} onClick={()=>toggleDish(f.id,!f.isDish)}
                       title={f.isDish?"To nie jest gotowe danie":"Oznacz jako gotowe danie"}
                       bg={f.isDish?"#10231d":"#1a1a1a"} border={f.isDish?"#5DCAA5":"#333"} color={f.isDish?"#5DCAA5":"#777"}>🍲</IconBtn>
                   )}
-                  {f.source==="recipe"&&<IconBtn size={23} onClick={()=>setRecipeEd(f)} title="Edytuj przepis" bg="#1c2030" border="#2f3550" color="#8fa6e8">✎</IconBtn>}
-                  {f.source==="recipe"&&<DeleteBtn size={23} onDelete={()=>deleteRecipe(f.id)} title="Usuń przepis"/>}
-                  {foodTab==="local"&&editable(f)&&<IconBtn size={23} onClick={()=>startEditFood(f)} title="Edytuj produkt" bg={editFoodId===f.id?"#2a1a3a":"#1c2030"} border={editFoodId===f.id?"#c084fc":"#2f3550"} color={editFoodId===f.id?"#c084fc":"#8fa6e8"}>✎</IconBtn>}
-                  {foodTab==="local"&&editable(f)&&<DeleteBtn size={23} onDelete={()=>deleteCatalogFood(f.id)} title="Usuń produkt z katalogu"/>}
+                  {f.source==="recipe"&&<IconBtn size={23} hit={24} onClick={()=>setRecipeEd(f)} title="Edytuj przepis" bg="#1c2030" border="#2f3550" color="#8fa6e8">✎</IconBtn>}
+                  {f.source==="recipe"&&<DeleteBtn size={23} hit={24} onDelete={()=>deleteRecipe(f.id)} title="Usuń przepis"/>}
+                  {foodTab==="local"&&editable(f)&&<IconBtn size={23} hit={24} onClick={()=>startEditFood(f)} title="Edytuj produkt" bg={editFoodId===f.id?"#2a1a3a":"#1c2030"} border={editFoodId===f.id?"#c084fc":"#2f3550"} color={editFoodId===f.id?"#c084fc":"#8fa6e8"}>✎</IconBtn>}
+                  {foodTab==="local"&&editable(f)&&<DeleteBtn size={23} hit={24} onDelete={()=>deleteCatalogFood(f.id)} title="Usuń produkt z katalogu"/>}
                 </div>
               </div>
             ))}

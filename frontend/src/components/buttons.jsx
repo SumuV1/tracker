@@ -6,8 +6,10 @@ import { MOBILE, useMedia, HOURS, MINUTES, TILE, INK } from "../lib/ui.js";
 // przycisk jest przezroczysty i większy niż to, co widać. Wcześniej kciuk
 // trafiający obok 24-pikselowego ✕ wchodził w edycję nazwy, a trafiający w ✕
 // kasował bez pytania. Skill mobile-web-design, Krok 3.
-export function IconBtn({onClick,title,children,size=26,bg="#222",border="#333",color="#aaa",disabled=false,style}){
-  const hit=useMedia(MOBILE)?44:32;
+// `hit` nadpisuje cel dotyku tam, gdzie gęstość listy wygrywa z wygodą kciuka.
+export function IconBtn({onClick,title,children,size=26,bg="#222",border="#333",color="#aaa",disabled=false,style,hit:hitProp}){
+  const auto=useMedia(MOBILE)?44:32;
+  const hit=hitProp??auto;
   return(
     <button type="button" onClick={e=>{e.stopPropagation();if(!disabled)onClick?.(e);}} title={title} aria-label={title} disabled={disabled}
       style={{width:hit,height:hit,minWidth:hit,background:"none",border:"none",padding:0,margin:0,display:"flex",
@@ -21,9 +23,10 @@ export function IconBtn({onClick,title,children,size=26,bg="#222",border="#333",
 // Kasowanie w dwóch krokach: pierwsze tapnięcie zamienia ✕ w „Na pewno?",
 // drugie kasuje, cztery sekundy bez decyzji cofają do ✕. Żadnego okna dialogowego
 // — potwierdzenie jest w tym samym miejscu, w które kciuk już celuje.
-export function DeleteBtn({onDelete,title="Usuń",size=26}){
+export function DeleteBtn({onDelete,title="Usuń",size=26,hit:hitProp}){
   const [armed,setArmed]=useState(false);
-  const hit=useMedia(MOBILE)?44:32;
+  const auto=useMedia(MOBILE)?44:32;
+  const hit=hitProp??auto;
   useEffect(()=>{
     if(!armed)return;
     const t=setTimeout(()=>setArmed(false),4000);
@@ -36,7 +39,7 @@ export function DeleteBtn({onDelete,title="Usuń",size=26}){
       Na pewno?
     </button>
   );
-  return <IconBtn onClick={()=>setArmed(true)} title={title} size={size} bg="#3a1a1a" border="#6b2020" color="#f87171">✕</IconBtn>;
+  return <IconBtn onClick={()=>setArmed(true)} title={title} size={size} hit={hit} bg="#3a1a1a" border="#6b2020" color="#f87171">✕</IconBtn>;
 }
 
 
