@@ -516,26 +516,37 @@ export default function CaloriesTab(){
               </div>
             )}
             {filtered.map(f=>(
-              <div key={f.offCode||f.id} {...kb(()=>{setSelFood(f);if(f.offCode)setOffCat(f.category);})} aria-pressed={!!selFood&&(selFood.offCode||selFood.id)===(f.offCode||f.id)} style={{padding:"10px 14px",cursor:"pointer",borderBottom:"1px solid #1a1a1a",background:selFood&&(selFood.offCode||selFood.id)===(f.offCode||f.id)?"#1a1030":"transparent",display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",columnGap:8}}>
-                {/* minWidth:0 — bez tego długa nazwa dania rozpycha wiersz
-                    poza kartę na telefonie. Podstawa 150 px: przy trzech
-                    przyciskach akcji (3×44 px) wartości i akcje schodzą pod
-                    nazwę, zamiast ściskać ją do jednego słowa w linii. */}
-                <div style={{flex:"1 1 150px",minWidth:0}}>
-                  <div style={{fontWeight:600,fontSize:13,display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
-                    {f.name}
-                    {f.source==="custom"&&<span style={{fontSize:10,background:"#c084fc",color:"#000",padding:"1px 5px",borderRadius:4,fontWeight:700}}>WŁASNY</span>}
-                    {f.source==="off"&&<span style={{fontSize:10,background:"#667eea",color:"#000",padding:"1px 5px",borderRadius:4,fontWeight:700}}>OFF</span>}
-                    {f.source==="recipe"&&<span style={{fontSize:10,background:"#5DCAA5",color:"#06231a",padding:"1px 5px",borderRadius:4,fontWeight:700}}>PRZEPIS</span>}
+              <div key={f.offCode||f.id} {...kb(()=>{setSelFood(f);if(f.offCode)setOffCat(f.category);})} aria-pressed={!!selFood&&(selFood.offCode||selFood.id)===(f.offCode||f.id)} style={{padding:"10px 14px",cursor:"pointer",borderBottom:"1px solid #1a1a1a",background:selFood&&(selFood.offCode||selFood.id)===(f.offCode||f.id)?"#1a1030":"transparent",
+                display:"grid",gridTemplateColumns:"minmax(0,9fr) minmax(min-content,1fr)",columnGap:8}}>
+                {/* Wiersz 90/10: z lewej opis produktu, z prawej kolumna akcji.
+                    Prawa kolumna nie schodzi poniżej szerokości przycisku
+                    (44 px na telefonie, szerzej przy „Na pewno?") — 10% z 360 px
+                    to za mało na cel dotyku, więc wtedy resztę bierze opis.
+                    minmax(0,…) — długa nazwa nie rozpycha wiersza poza kartę. */}
+                <div style={{display:"grid",gridTemplateRows:"1fr 1fr",rowGap:4,minWidth:0}}>
+                  {/* Górna połowa: nazwa, kategoria i skąd produkt jest w bazie. */}
+                  <div style={{minWidth:0}}>
+                    <div style={{fontWeight:600,fontSize:13,display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
+                      {f.name}
+                      {f.source==="builtin"&&<span style={{fontSize:10,background:"#444",color:"#ddd",padding:"1px 5px",borderRadius:4,fontWeight:700}}>BAZA</span>}
+                      {f.source==="custom"&&<span style={{fontSize:10,background:"#c084fc",color:"#000",padding:"1px 5px",borderRadius:4,fontWeight:700}}>WŁASNY</span>}
+                      {(f.source==="off"||f.offCode)&&<span style={{fontSize:10,background:"#667eea",color:"#000",padding:"1px 5px",borderRadius:4,fontWeight:700}}>OFF</span>}
+                      {f.source==="recipe"&&<span style={{fontSize:10,background:"#5DCAA5",color:"#06231a",padding:"1px 5px",borderRadius:4,fontWeight:700}}>PRZEPIS</span>}
+                    </div>
+                    <div style={{fontSize:11,color:INK.muted}}>{f.category}</div>
                   </div>
-                  <div style={{fontSize:11,color:INK.muted}}>
-                    {f.source==="recipe"&&f.items?.length
-                      ?f.items.map(i=>i.name).join(" · ")
-                      :f.category}
+                  {/* Dolna połowa: wszystkie makroskładniki na 100 g. */}
+                  <div style={{fontSize:11,color:INK.muted,display:"flex",flexWrap:"wrap",columnGap:8,alignContent:"start"}}>
+                    <span style={{fontWeight:700,color:NUTRIENT.kcal}}>{f.kcal} kcal</span>
+                    <span>B:{n1(f.proteinG)}g</span>
+                    <span>W:{n1(f.carbsG)}g</span>
+                    <span>T:{n1(f.fatG)}g</span>
+                    <span>Bł:{n1(f.fiberG)}g</span>
+                    <span>Sól:{n1(f.saltG)}g</span>
                   </div>
                 </div>
-                <div style={{textAlign:"right",fontSize:11,display:"flex",alignItems:"center",gap:8,flexShrink:0,marginLeft:"auto"}}>
-                  <div><div style={{fontWeight:700,color:NUTRIENT.kcal}}>{f.kcal} kcal</div><div style={{color:INK.muted}}>B:{f.proteinG}g W:{f.carbsG}g T:{f.fatG}g</div></div>
+                {/* Prawa część: przyciski jeden pod drugim. */}
+                <div style={{display:"flex",flexDirection:"column",alignItems:"flex-end",gap:4}}>
                   {/* Oznaczenie „to jest danie" — moje przypisanie z katalogu to
                       tylko punkt wyjścia, musi dać się poprawić jednym dotknięciem. */}
                   {foodTab!=="new"&&f.source!=="recipe"&&(
