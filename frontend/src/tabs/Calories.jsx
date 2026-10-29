@@ -526,14 +526,16 @@ export default function CaloriesTab(){
                 <div style={{display:"grid",gridTemplateRows:"1fr 1fr",rowGap:4,minWidth:0}}>
                   {/* Górna połowa: nazwa, kategoria i skąd produkt jest w bazie. */}
                   <div style={{minWidth:0}}>
-                    <div style={{fontWeight:600,fontSize:13,display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
-                      {f.name}
-                      {f.source==="builtin"&&<span style={{fontSize:10,background:"#444",color:"#ddd",padding:"1px 5px",borderRadius:4,fontWeight:700}}>BAZA</span>}
-                      {f.source==="custom"&&<span style={{fontSize:10,background:"#c084fc",color:"#000",padding:"1px 5px",borderRadius:4,fontWeight:700}}>WŁASNY</span>}
-                      {(f.source==="off"||f.offCode)&&<span style={{fontSize:10,background:"#667eea",color:"#000",padding:"1px 5px",borderRadius:4,fontWeight:700}}>OFF</span>}
-                      {f.source==="recipe"&&<span style={{fontSize:10,background:"#5DCAA5",color:"#06231a",padding:"1px 5px",borderRadius:4,fontWeight:700}}>PRZEPIS</span>}
+                    {/* Nazwa w jednej linii, nadmiar ucięty „…" — pełna w dymku.
+                        Znaczek źródła się nie kurczy, więc zostaje widoczny. */}
+                    <div style={{fontWeight:600,fontSize:13,display:"flex",alignItems:"center",gap:6,minWidth:0}}>
+                      <span title={f.name} style={{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.name}</span>
+                      {f.source==="builtin"&&<span style={{fontSize:10,background:"#444",color:"#ddd",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>BAZA</span>}
+                      {f.source==="custom"&&<span style={{fontSize:10,background:"#c084fc",color:"#000",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>WŁASNY</span>}
+                      {(f.source==="off"||f.offCode)&&<span style={{fontSize:10,background:"#667eea",color:"#000",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>OFF</span>}
+                      {f.source==="recipe"&&<span style={{fontSize:10,background:"#5DCAA5",color:"#06231a",padding:"1px 5px",borderRadius:4,fontWeight:700,flexShrink:0}}>PRZEPIS</span>}
                     </div>
-                    <div style={{fontSize:11,color:INK.muted}}>{f.category}</div>
+                    <div style={{fontSize:11,color:INK.muted,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.category}</div>
                   </div>
                   {/* Dolna połowa: wszystkie makroskładniki na 100 g. */}
                   <div style={{fontSize:11,color:INK.muted,display:"flex",flexWrap:"wrap",columnGap:8,alignContent:"start"}}>
@@ -545,19 +547,21 @@ export default function CaloriesTab(){
                     <span>Sól:{n1(f.saltG)}g</span>
                   </div>
                 </div>
-                {/* Prawa część: przyciski jeden pod drugim. */}
-                <div style={{display:"flex",flexDirection:"column",alignItems:"flex-end",gap:4}}>
+                {/* Prawa część: przyciski jeden pod drugim. Ikonki 23 px (domyślnie 26),
+                    pole dotyku bez zmian — 44 px na telefonie to cel palca.
+                    Bez przerwy między nimi: pola dotyku i tak mają margines wokół ikonki. */}
+                <div style={{display:"flex",flexDirection:"column",alignItems:"flex-end"}}>
                   {/* Oznaczenie „to jest danie" — moje przypisanie z katalogu to
                       tylko punkt wyjścia, musi dać się poprawić jednym dotknięciem. */}
                   {foodTab!=="new"&&f.source!=="recipe"&&(
-                    <IconBtn onClick={()=>toggleDish(f.id,!f.isDish)}
+                    <IconBtn size={23} onClick={()=>toggleDish(f.id,!f.isDish)}
                       title={f.isDish?"To nie jest gotowe danie":"Oznacz jako gotowe danie"}
                       bg={f.isDish?"#10231d":"#1a1a1a"} border={f.isDish?"#5DCAA5":"#333"} color={f.isDish?"#5DCAA5":"#777"}>🍲</IconBtn>
                   )}
-                  {f.source==="recipe"&&<IconBtn onClick={()=>setRecipeEd(f)} title="Edytuj przepis" bg="#1c2030" border="#2f3550" color="#8fa6e8">✎</IconBtn>}
-                  {f.source==="recipe"&&<DeleteBtn onDelete={()=>deleteRecipe(f.id)} title="Usuń przepis"/>}
-                  {foodTab==="local"&&editable(f)&&<IconBtn onClick={()=>startEditFood(f)} title="Edytuj produkt" bg={editFoodId===f.id?"#2a1a3a":"#1c2030"} border={editFoodId===f.id?"#c084fc":"#2f3550"} color={editFoodId===f.id?"#c084fc":"#8fa6e8"}>✎</IconBtn>}
-                  {foodTab==="local"&&editable(f)&&<DeleteBtn onDelete={()=>deleteCatalogFood(f.id)} title="Usuń produkt z katalogu"/>}
+                  {f.source==="recipe"&&<IconBtn size={23} onClick={()=>setRecipeEd(f)} title="Edytuj przepis" bg="#1c2030" border="#2f3550" color="#8fa6e8">✎</IconBtn>}
+                  {f.source==="recipe"&&<DeleteBtn size={23} onDelete={()=>deleteRecipe(f.id)} title="Usuń przepis"/>}
+                  {foodTab==="local"&&editable(f)&&<IconBtn size={23} onClick={()=>startEditFood(f)} title="Edytuj produkt" bg={editFoodId===f.id?"#2a1a3a":"#1c2030"} border={editFoodId===f.id?"#c084fc":"#2f3550"} color={editFoodId===f.id?"#c084fc":"#8fa6e8"}>✎</IconBtn>}
+                  {foodTab==="local"&&editable(f)&&<DeleteBtn size={23} onDelete={()=>deleteCatalogFood(f.id)} title="Usuń produkt z katalogu"/>}
                 </div>
               </div>
             ))}
