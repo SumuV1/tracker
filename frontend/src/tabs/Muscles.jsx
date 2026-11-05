@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { MOBILE, useMedia, INK, MONO, plDate, useFitHeight } from "../lib/ui.js";
 import { WEEKDAYS, todayKey, maxHeartRate } from "../plans.js";
 import { MUSCLES } from "../lib/muscles.js";
-import { exercisesFor } from "../lib/exerciseDb.js";
+import { exercisesFor, findExercise } from "../lib/exerciseDb.js";
 import { BODY_VIEW, BODY_OUTLINE, BODY_PARTS, BODY_HAIR, MUSCLE_PATHS } from "../lib/bodyArt.js";
 import { useApp } from "../lib/appContext.js";
 import { DeleteBtn } from "../components/buttons.jsx";
@@ -61,6 +61,37 @@ function BodySVG({selected,hovered,onHover,onClick,viewBox=BODY_VIEW.both,plan=n
   );
 }
 
+// Zdjęcia (free-exercise-db, domena publiczna: 0 — pozycja startowa,
+// 1 — środek ruchu) i trzy kroki z biblioteki. Wspólne dla panelu mięśnia
+// i pozycji planu; renderowane dopiero po rozwinięciu, więc zdjęcia nie
+// ładują się, dopóki ktoś o nie nie poprosi.
+function ExerciseGuide({ex}){
+  return(
+    <div style={{marginTop:10}}>
+      {ex.img&&(
+        <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:6,marginBottom:10}}>
+          {[["0","Start"],["1","Środek ruchu"]].map(([n,label])=>(
+            <figure key={n} style={{margin:0,minWidth:0}}>
+              <img src={`/exercises/${ex.img}/${n}.webp`} alt={`${ex.name} — ${label.toLowerCase()}`} loading="lazy"
+                style={{display:"block",width:"100%",aspectRatio:"3 / 2",objectFit:"contain",background:"#000",borderRadius:6}}/>
+              <figcaption style={{fontSize:10,color:INK.muted,marginTop:3,textAlign:"center"}}>{n==="0"?"1.":"2."} {label}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+      {ex.how&&(
+        <ol style={{margin:0,paddingLeft:20,fontSize:12,color:"#cfcfcf",lineHeight:1.55}}>
+          {ex.how.map((step,j)=>(
+            <li key={j} style={{marginBottom:4}}>
+              <b style={{color:"#f0f0f0"}}>{["Pozycja","Ruch","Powrót"][j]}:</b> {step}
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
 // `sheet`: na telefonie panel nie siedzi w kolumnie obok sylwetki (której tam
 // nie ma — sylwetka ma ~1100 px wysokości i panel lądował poza ekranem), tylko
 // wjeżdża od dołu nad wszystkim, jak okno dodawania produktu.
@@ -95,30 +126,7 @@ function ExercisePanel({muscleId,onClose,sheet=false}){
               {isOpen?"▴ Zwiń":"▾ Jak to zrobić"}
             </button>
           )}
-          {isOpen&&(
-            <div style={{marginTop:10}}>
-              {/* Zdjęcia: free-exercise-db (domena publiczna) — 0 to pozycja
-                  startowa, 1 to środek ruchu. */}
-              {ex.img&&(
-                <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:6,marginBottom:10}}>
-                  {[["0","Start"],["1","Środek ruchu"]].map(([n,label])=>(
-                    <figure key={n} style={{margin:0,minWidth:0}}>
-                      <img src={`/exercises/${ex.img}/${n}.webp`} alt={`${ex.name} — ${label.toLowerCase()}`} loading="lazy"
-                        style={{display:"block",width:"100%",aspectRatio:"3 / 2",objectFit:"contain",background:"#000",borderRadius:6}}/>
-                      <figcaption style={{fontSize:10,color:INK.muted,marginTop:3,textAlign:"center"}}>{n==="0"?"1.":"2."} {label}</figcaption>
-                    </figure>
-                  ))}
-                </div>
-              )}
-              <ol style={{margin:0,paddingLeft:20,fontSize:12,color:"#cfcfcf",lineHeight:1.55}}>
-                {ex.how.map((step,j)=>(
-                  <li key={j} style={{marginBottom:4}}>
-                    <b style={{color:"#f0f0f0"}}>{["Pozycja","Ruch","Powrót"][j]}:</b> {step}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
+          {isOpen&&<ExerciseGuide ex={ex}/>}
         </div>
         );
       })}
@@ -270,6 +278,9 @@ function LoadHistory({name,accent,isMobile}){
 function PlanExercise({ex,accent,entry,last,onToggle,onLoad,isMobile}){
   const done=!!entry?.done;
   const [hist,setHist]=useState(false);
+  // Zdjęcia i kroki z biblioteki, jeśli nazwa z planu ją tam znajduje.
+  const lib=findExercise(ex.name);
+  const [guide,setGuide]=useState(false);
   return(
     <div style={{background:"#0a0a0a",border:`1px solid ${done?"#232630":accent+"28"}`,borderLeft:`3px solid ${done?"#2f3a34":accent}`,
       borderRadius:10,padding:"11px 13px",marginBottom:9,display:"flex",gap:10,alignItems:"flex-start"}}>
@@ -288,6 +299,14 @@ function PlanExercise({ex,accent,entry,last,onToggle,onLoad,isMobile}){
           historia={hist} onHistoria={()=>setHist(v=>!v)}/>
         {hist&&<LoadHistory name={ex.name} accent={accent} isMobile={isMobile}/>}
         {ex.desc&&<div style={{fontSize:11.5,color:done?"#6a6a6a":"#9a9a9a",lineHeight:1.55,marginTop:7}}>{ex.desc}</div>}
+        {lib&&(lib.img||lib.how)&&(
+          <button type="button" aria-expanded={guide} onClick={()=>setGuide(v=>!v)}
+            style={{marginTop:8,minHeight:36,padding:"0 12px",background:"transparent",border:`1px solid ${accent}44`,borderRadius:8,
+              color:accent,fontSize:12,fontWeight:700,cursor:"pointer"}}>
+            {guide?"▴ Zwiń":lib.img?"▾ Zdjęcia i technika":"▾ Jak to zrobić"}
+          </button>
+        )}
+        {guide&&lib&&<ExerciseGuide ex={lib}/>}
       </div>
     </div>
   );

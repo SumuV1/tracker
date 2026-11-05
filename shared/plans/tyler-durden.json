@@ -33,42 +33,42 @@
         "triceps",
         "serratus"
       ],
-      "warmup": "5 min pracy ogólnej + 2 serie wprowadzające na ławce (pusty gryf × 12, 60 kg × 8).",
+      "warmup": "5 minut ogólnej rozgrzewki, potem 2 serie wprowadzające na ławce: pusty gryf × 12 i 60 kg × 8.",
       "exercises": [
         {
-          "name": "Wyciskanie na ławce płaskiej",
+          "name": "Wyciskanie sztangi na ławce płaskiej",
           "sets": "4 × 6–8",
           "load": "102,5 kg",
           "rest": "2–3 min",
-          "desc": "Chwyt nieco szerszy od barków, łopatki ściągnięte i dociśnięte, stopy stabilnie na podłodze. Sztanga do dolnej części klatki, bez odbijania. Przy 4 × 6–8 asekuracja obowiązkowa."
+          "desc": "Chwyć sztangę trochę szerzej niż barki, ściągnij łopatki i dociśnij je do ławki, stopy postaw pewnie na podłodze. Opuszczaj sztangę do dolnej części klatki i wypychaj ją bez odbijania od mostka. Przy seriach 6–8 powtórzeń ćwicz zawsze z asekuracją."
         },
         {
-          "name": "Wyciskanie na ławce skośnej",
+          "name": "Wyciskanie sztangi na ławce skośnej",
           "sets": "3 × 8–10",
           "load": "45 / 55 / 60 kg",
           "rest": "2 min",
-          "desc": "Oparcie 30–45° głową w górę. Górne pasmo klatki i przednie aktony naramiennych."
+          "desc": "Ustaw oparcie na 30–45°, głową w górę. W tej pozycji pracuje mocniej górna część klatki i przód barków."
         },
         {
-          "name": "Wyciskanie na maszynie (Nautilus)",
+          "name": "Wyciskanie na maszynie siedząc",
           "sets": "3 × 10–12",
           "load": "35 / 45 / 55 kg",
           "rest": "90 s",
-          "desc": "Tor wymuszony, bezpieczna praca do wysokiego zmęczenia. Uchwyty na wysokości środka klatki."
+          "desc": "Maszyna prowadzi ruch po stałym torze, więc możesz bezpiecznie pracować do dużego zmęczenia. Ustaw siedzisko tak, żeby uchwyty były na wysokości środka klatki."
         },
         {
-          "name": "Pec deck",
+          "name": "Rozpiętki na maszynie (motylek)",
           "sets": "3 × 12–15",
           "load": "27,5 / 32,5 / 35 kg",
           "rest": "60 s",
-          "desc": "Przywodzenie ramion w płaszczyźnie poziomej, łokcie lekko ugięte. Kontrolowana faza negatywna."
+          "desc": "Zbliżaj ramiona do siebie poziomym łukiem, łokcie lekko ugięte. Wracaj wolno i pod kontrolą — opuszczanie jest równie ważne jak ściskanie."
         },
         {
-          "name": "Pompki",
+          "name": "Pompki klasyczne",
           "sets": "2 serie do upadku",
           "load": "masa ciała",
           "rest": "60 s",
-          "desc": "Tułów w linii prostej, łokcie ok. 45° do tułowia. Na koniec sesji służą do domknięcia objętości, nie do siły."
+          "desc": "Ciało w jednej linii, łokcie około 45° od tułowia. Na koniec treningu pompki dopełniają objętość — nie chodzi tu o siłę, tylko o dokończenie pracy klatki."
         }
       ]
     },
@@ -88,46 +88,46 @@
       ],
       "exercises": [
         {
-          "name": "Podciąganie",
+          "name": "Podciąganie na drążku nachwytem",
           "sets": "4 serie do upadku",
           "load": "masa ciała · docelowo 25 powtórzeń łącznie",
           "rest": "2 min",
-          "desc": "Chwyt nachwytem szerszy od barków. Ciąg łokciami w dół i do tyłu, klatka do drążka, bez bujania. Pełny wyprost na dole."
+          "desc": "Chwyć drążek nachwytem szerzej niż barki. Ciągnij łokciami w dół i do tyłu, klatkę prowadź do drążka, nie bujaj się. Na dole za każdym razem wyprostuj ręce do końca."
         },
         {
-          "name": "Wiosłowanie drążkiem T",
+          "name": "Wiosłowanie końcem sztangi z uchwytem",
           "sets": "3 × 8–10",
           "load": "35 / 42,5 / 50 kg",
           "rest": "2 min",
-          "desc": "Tułów pochylony ok. 45°, kręgosłup neutralny, ciąg do brzucha. Najwyższe obciążenie osiowe spośród wiosłowań."
+          "desc": "Pochyl tułów około 45°, plecy trzymaj proste i ciągnij uchwyt do brzucha. Spośród wiosłowań to najmocniej obciąża kręgosłup, więc pilnuj ułożenia pleców."
         },
         {
           "name": "Ściąganie drążka wyciągu górnego",
           "sets": "3 × 10–12",
           "load": "60 / 67,5 / 75 kg",
           "rest": "90 s",
-          "desc": "Drążek do górnej części klatki, klatka wypchnięta, łokcie w dół wzdłuż tułowia. Nigdy za kark."
+          "desc": "Ściągaj drążek do górnej części klatki, klatkę wypchnij do przodu, łokcie prowadź w dół wzdłuż tułowia. Nigdy nie ściągaj drążka za głowę."
         },
         {
-          "name": "Wiosłowanie siedząc (wyciąg dolny)",
+          "name": "Wiosłowanie siedząc na wyciągu",
           "sets": "3 × 10–12",
           "load": "35 / 37,5 / 40 kg",
           "rest": "90 s",
-          "desc": "Plecy proste, uchwyt do dolnych żeber, łopatki ściągane na końcu ruchu."
+          "desc": "Plecy proste, uchwyt przyciągaj do dolnych żeber, a na końcu ruchu ściągnij łopatki."
         },
         {
-          "name": "Face pull",
+          "name": "Przyciąganie liny do twarzy",
           "sets": "3 × 15–20",
           "load": "20 / 22,5 / 25 kg",
           "rest": "60 s",
-          "desc": "Lina na wyciągu na wysokości twarzy. Ciągniesz w stronę czoła, rozdzielając dłonie i rotując ramiona na zewnątrz. Bezpośrednia przeciwwaga dla protrakcji barków wywołanej objętością wyciskań. Ciężar drugorzędny, zakres ruchu pierwszorzędny."
+          "desc": "Ustaw linę na wysokości twarzy. Ciągnij ją w stronę czoła, rozsuwając dłonie na boki i obracając ramiona na zewnątrz. To ćwiczenie równoważy wszystkie wyciskania, które ściągają barki do przodu. Ważniejszy jest pełny zakres ruchu niż ciężar."
         },
         {
-          "name": "Odwrotne rozpiętki",
+          "name": "Odwrotne rozpiętki z hantlami w opadzie",
           "sets": "3 × 15",
           "load": "2 × 6 kg",
           "rest": "60 s",
-          "desc": "Tułów w opadzie lub na ławce skośnej piersią w dół, hantle unoszone bokiem przy niemal wyprostowanych łokciach. Ruch bez rozpędu, obciążenie celowo niskie."
+          "desc": "Pochyl tułów albo połóż się piersią na ławce skośnej. Unoś hantle bokiem, łokcie prawie proste. Ruch bez rozpędu — ciężar ma być celowo mały."
         }
       ]
     },
@@ -145,43 +145,43 @@
         "erector_spinae",
         "sartorius"
       ],
-      "loadNote": "Pierwsze dwa tygodnie: ciężar pozwalający wykonać wszystkie serie z 3–4 powtórzeniami zapasu i bez utraty technicznej. Progres 2,5–5 kg tygodniowo w przysiadzie i martwym ciągu, dopóki technika się trzyma.",
+      "loadNote": "Przez pierwsze dwa tygodnie dobieraj ciężar tak, żeby zrobić wszystkie serie z zapasem 3–4 powtórzeń i bez psucia techniki. Potem dokładaj 2,5–5 kg tygodniowo w przysiadzie i martwym ciągu, dopóki technika się trzyma.",
       "exercises": [
         {
-          "name": "Przysiad ze sztangą z tyłu",
+          "name": "Przysiad ze sztangą na plecach",
           "sets": "4 × 6–8",
           "rest": "3 min",
-          "desc": "Sztanga na kapturach lub na tylnych aktonach naramiennych, stopy na szerokość barków, palce lekko na zewnątrz. Schodzisz do co najmniej równoległości ud z podłogą, kolana podążają za linią stóp, kręgosłup neutralny przez cały ruch. Podstawowy ruch na czworogłowe, pośladki i mięśnie posturalne."
+          "desc": "Połóż sztangę na górnej części pleców, stopy na szerokość barków, palce lekko na zewnątrz. Schodź co najmniej do ud równoległych z podłogą, kolana prowadź w kierunku palców, plecy trzymaj proste przez cały ruch. To podstawowe ćwiczenie na przód ud, pośladki i mięśnie trzymające postawę."
         },
         {
           "name": "Martwy ciąg rumuński",
           "sets": "3 × 8–10",
           "rest": "2–3 min",
-          "desc": "Start z pozycji stojącej, sztanga blisko ud. Cofasz biodra, kolana ugięte tylko lekko i nieruchome, sztanga sunie po udach do połowy łydki. Praca na dwugłowe uda i pośladki w rozciągnięciu. Plecy nie mogą się zaokrąglić — w momencie utraty neutralnej pozycji seria jest skończona."
+          "desc": "Zacznij na stojąco, sztanga blisko ud. Cofaj biodra, kolana ugnij tylko lekko i nie zmieniaj ich ugięcia, a sztanga niech sunie po udach do połowy łydek. Pracuje tył ud i pośladki w rozciągnięciu. Plecy nie mogą się zaokrąglić — jeśli zaczynają, kończ serię."
         },
         {
-          "name": "Wypychanie na suwnicy",
+          "name": "Wypychanie nogami na suwnicy",
           "sets": "3 × 12",
           "rest": "2 min",
-          "desc": "Stopy na środku platformy na szerokość bioder. Zginasz kolana do kąta ok. 90°, lędźwie nie odrywają się od oparcia. Bezpieczna objętość dodatkowa bez obciążania kręgosłupa."
+          "desc": "Postaw stopy na środku platformy na szerokość bioder. Uginaj kolana mniej więcej do kąta prostego i nie odrywaj lędźwi od oparcia. To bezpieczna dodatkowa praca dla nóg bez obciążania kręgosłupa."
         },
         {
           "name": "Wykroki chodzone",
           "sets": "3 × 10 na nogę",
           "rest": "90 s",
-          "desc": "Długi krok w przód, kolano tylnej nogi schodzi tuż nad podłogę, tułów pionowo. Praca jednostronna, koryguje asymetrie siły między nogami."
+          "desc": "Rób długi krok w przód i opuszczaj tylne kolano tuż nad podłogę, tułów trzymaj pionowo. Każda noga pracuje osobno, więc ćwiczenie wyrównuje różnice siły między nogami."
         },
         {
-          "name": "Uginanie nóg leżąc",
+          "name": "Uginanie nóg leżąc na maszynie",
           "sets": "3 × 12–15",
           "rest": "60 s",
-          "desc": "Izolacja dwugłowej uda w jej funkcji zginania kolana. Uzupełnia martwy ciąg rumuński, który obciąża ją głównie w funkcji biodrowej."
+          "desc": "Tu tył uda pracuje przy zginaniu kolana. Martwy ciąg rumuński obciąża go od strony biodra, więc te dwa ćwiczenia się uzupełniają."
         },
         {
-          "name": "Wspięcia na palce",
+          "name": "Wspięcia na palce stojąc na maszynie",
           "sets": "4 × 15",
           "rest": "45 s",
-          "desc": "Pełny zakres: maksymalne opuszczenie pięty pod poziom stopnia, pełne wypięcie w górze, pauza. Łydka reaguje na zakres ruchu i objętość, nie na rozpęd."
+          "desc": "Pełny zakres: opuść pięty jak najniżej pod poziom stopnia, wespnij się jak najwyżej i zatrzymaj na chwilę. Łydki rosną od zakresu ruchu i liczby powtórzeń, nie od bujania."
         }
       ]
     },
@@ -198,39 +198,39 @@
       ],
       "exercises": [
         {
-          "name": "Wyciskanie Arnoldowe",
+          "name": "Wyciskanie Arnolda",
           "sets": "4 × 8–10",
           "load": "2 × 12,5 kg",
           "rest": "2 min",
-          "desc": "Siedząc, hantle na wysokości barków, dłonie do siebie. W trakcie wyciskania obracasz nadgarstki o 180°, kończysz z dłońmi na zewnątrz."
+          "desc": "Usiądź, trzymaj hantle na wysokości barków, dłonie zwrócone do siebie. Wyciskając, obracaj nadgarstki o 180° — na górze dłonie patrzą przed siebie."
         },
         {
-          "name": "Unoszenie ramion bokiem",
+          "name": "Unoszenie hantli bokiem",
           "sets": "4 × 12–15",
           "load": "2 × 7 kg",
           "rest": "60 s",
-          "desc": "Łokcie minimalnie ugięte i stale wyżej niż nadgarstki, unoszenie do wysokości barków, bez pracy tułowia. Główny bodziec na szerokość barku."
+          "desc": "Łokcie lekko ugięte i cały czas wyżej niż nadgarstki. Unoś hantle do wysokości barków, nie pomagaj sobie tułowiem. To główne ćwiczenie na szerokość barków."
         },
         {
-          "name": "Unoszenie ramion w przód",
+          "name": "Unoszenie hantli w przód",
           "sets": "2 × 12–15",
           "load": "2 × 5,5 kg",
           "rest": "60 s",
-          "desc": "Do wysokości oczu, tempo kontrolowane, bez zarzucania."
+          "desc": "Unoś hantle do wysokości oczu, spokojnym tempem, bez zarzucania."
         },
         {
-          "name": "Odwrotne rozpiętki w opadzie",
+          "name": "Odwrotne rozpiętki z hantlami w opadzie",
           "sets": "3 × 12–15",
           "load": "2 × 5,5 kg",
           "rest": "60 s",
-          "desc": "Tułów w opadzie do poziomu, plecy proste, łokcie lekko ugięte i stale nad linią nadgarstków. Rozwodzisz ramiona na boki ściągając łopatki, bez zarzucania ciężaru. Dokłada tylny akton naramiennego, który w wyciskaniu i unoszeniu w przód nie pracuje."
+          "desc": "Pochyl tułów prawie do poziomu, plecy proste, łokcie lekko ugięte i cały czas wyżej niż nadgarstki. Rozkładaj ramiona na boki i ściągaj łopatki, nie zarzucaj ciężaru. Ćwiczenie dociąża tył barków, którego nie ruszają wyciskania ani unoszenie w przód."
         },
         {
-          "name": "Szrugsy",
+          "name": "Wznosy barków z hantlami",
           "sets": "3 × 12–15",
           "load": "2 × 25 kg",
           "rest": "90 s",
-          "desc": "Hantle wzdłuż tułowia, unoszenie barków pionowo w górę z krótką pauzą u szczytu. Bez rotacji barków w tył — to zbędne obciążenie stawu."
+          "desc": "Trzymaj hantle wzdłuż tułowia i unoś barki prosto w górę, z krótką pauzą na górze. Nie kręć barkami do tyłu — to niepotrzebnie obciąża staw."
         }
       ]
     },
@@ -247,39 +247,39 @@
       ],
       "exercises": [
         {
-          "name": "Prostowanie ramion na wyciągu (pushdown)",
+          "name": "Prostowanie ramion na wyciągu górnym",
           "sets": "3 × 10–12",
           "load": "32,5 / 40 / 45 kg",
           "rest": "90 s",
-          "desc": "Łokcie przyklejone do tułowia, ruch tylko w łokciach, pełny wyprost na dole."
+          "desc": "Łokcie przyklejone do tułowia, ruszają się tylko przedramiona. Na dole wyprostuj ręce do końca."
         },
         {
           "name": "Wyciskanie francuskie leżąc",
           "sets": "3 × 10–12",
           "load": "25 / 30 / 32,5 kg",
           "rest": "90 s",
-          "desc": "Sztanga EZ, ramiona pionowo lub lekko cofnięte za głowę. Zginasz łokcie, opuszczając gryf do czoła lub za nie, ramiona nieruchome. Jedyny w planie ruch obciążający głowę długą tricepsa w rozciągnięciu."
+          "desc": "Użyj sztangi łamanej. Ramiona ustaw pionowo albo lekko odchylone za głowę i nie ruszaj nimi. Uginaj łokcie, opuszczając gryf do czoła albo trochę za nie. To jedyne ćwiczenie w planie, które rozciąga długą głowę tricepsa pod obciążeniem."
         },
         {
-          "name": "Uginanie na modlitewniku",
+          "name": "Uginanie ramion na modlitewniku",
           "sets": "3 × 10–12",
           "load": "27,5 / 32,5 / 35 kg",
           "rest": "90 s",
-          "desc": "Ramiona oparte o skośną poduszkę, brak bujania. Najwyższe napięcie w dolnej fazie — nie prostuj łokcia gwałtownie."
+          "desc": "Oprzyj ramiona o skośną poduszkę i nie bujaj się. Najtrudniej jest na dole, więc nie prostuj łokci gwałtownie."
         },
         {
-          "name": "Uginanie ze sztangą łamaną EZ",
+          "name": "Uginanie ramion sztangą łamaną",
           "sets": "3 × 10–12",
           "load": "22,5 / 27,5 / 30 kg",
           "rest": "90 s",
-          "desc": "Łamany gryf odciąża nadgarstki, łokcie przy tułowiu, ruch tylko w łokciu."
+          "desc": "Łamany gryf odciąża nadgarstki. Łokcie trzymaj przy tułowiu, ruch tylko w łokciach."
         },
         {
-          "name": "Uginanie młotkowe",
+          "name": "Uginanie młotkowe z hantlami",
           "sets": "3 × 12",
           "load": "2 × 7 / 2 × 10 / 2 × 12,5 kg",
           "rest": "60 s",
-          "desc": "Chwyt neutralny. Mięsień ramienno-promieniowy i głowa długa bicepsa."
+          "desc": "Trzymaj hantle kciukami do góry. Oprócz bicepsa mocno pracuje mięsień ramienno-promieniowy na przedramieniu."
         }
       ]
     },
@@ -320,7 +320,7 @@
       "title": "Wolne",
       "short": "Wolne",
       "rest": true,
-      "desc": "Dzień bez treningu. Po pięciu sesjach siłowych i cardio regeneracja jest jedynym momentem, w którym powstaje adaptacja — trening ją tylko wywołuje.",
+      "desc": "Dzień bez treningu. Po pięciu treningach siłowych i jednym cardio organizm potrzebuje odpoczynku — to wtedy mięśnie się odbudowują i rosną. Trening tylko daje im do tego bodziec.",
       "primary": [],
       "support": [],
       "exercises": []

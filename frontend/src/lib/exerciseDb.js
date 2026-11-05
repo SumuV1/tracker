@@ -20,6 +20,8 @@
 // p — mięśnie główne (ćwiczenie pojawia się w panelu każdego z nich),
 // s — wspomagające (używa ich podpowiedź mięśni w edytorze planów).
 // Ikony jak w muscles.js: ⚙️ maszyna lub wyciąg, 🏋️ wolny ciężar, 🤸 ciężar ciała.
+import { MUSCLES } from "./muscles.js";
+
 export const EXTRA_EXERCISES = [
   // ── Klatka ──
   { en: "Barbell Incline Bench Press - Medium Grip", name: "Wyciskanie sztangi na ławce skośnej", sets: "4 × 6–10", icon: "🏋️", img: "Barbell_Incline_Bench_Press_-_Medium_Grip",
@@ -443,3 +445,16 @@ const BY_NAME = new Map(EXTRA_EXERCISES.flatMap(e => {
   return [e.name, e.en, e.aka].filter(Boolean).map(n => [n.toLowerCase(), m]);
 }));
 export const exerciseMuscles = name => BY_NAME.get(String(name || "").trim().toLowerCase()) || null;
+
+// Ćwiczenie z biblioteki po nazwie z planu — dla zdjęć i opisu krok po kroku
+// przy pozycji planu. Najpierw polskie nazwy (obecna i dawna), potem nazwa
+// angielska ze zbioru zdjęć i sam folder zdjęć („Romanian_Deadlift"), żeby
+// plany wgrane z angielskimi nazwami też coś dostały.
+const norm = s => String(s || "").trim().toLowerCase().replace(/[_\s]+/g, " ");
+const LIBRARY = new Map();
+for (const e of [...Object.values(MUSCLES).flatMap(m => m.exercises), ...EXTRA_EXERCISES]) {
+  for (const n of [e.name, e.aka, e.en, e.img]) {
+    if (n && !LIBRARY.has(norm(n))) LIBRARY.set(norm(n), e);
+  }
+}
+export const findExercise = name => LIBRARY.get(norm(name)) || null;
