@@ -65,10 +65,13 @@ function BodySVG({selected,hovered,onHover,onClick,viewBox=BODY_VIEW.both,plan=n
 // 1 — środek ruchu) i trzy kroki z biblioteki. Wspólne dla panelu mięśnia
 // i pozycji planu; renderowane dopiero po rozwinięciu, więc zdjęcia nie
 // ładują się, dopóki ktoś o nie nie poprosi.
-function ExerciseGuide({ex}){
+// `intro`: opis z planu (ciężar, tempo, po co to ćwiczenie) — stoi przed
+// zdjęciami. Ćwiczenie spoza biblioteki (`ex` null) pokazuje tylko opis.
+function ExerciseGuide({ex,intro}){
   return(
     <div style={{marginTop:10}}>
-      {ex.img&&(
+      {intro&&<div style={{fontSize:11.5,color:"#9a9a9a",lineHeight:1.55,marginBottom:10}}>{intro}</div>}
+      {ex?.img&&(
         <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:6,marginBottom:10}}>
           {[["0","Start"],["1","Środek ruchu"]].map(([n,label])=>(
             <figure key={n} style={{margin:0,minWidth:0}}>
@@ -79,7 +82,7 @@ function ExerciseGuide({ex}){
           ))}
         </div>
       )}
-      {ex.how&&(
+      {ex?.how&&(
         <ol style={{margin:0,paddingLeft:20,fontSize:12,color:"#cfcfcf",lineHeight:1.55}}>
           {ex.how.map((step,j)=>(
             <li key={j} style={{marginBottom:4}}>
@@ -188,22 +191,45 @@ function LoadField({value,last,accent,label,onSave,historia,onHistoria}){
     if(t!==""&&!(Number.isFinite(n)&&n>=0&&n<=9999)){setText(show(value));return;}
     if(n!==value)onSave(n);
   };
+  const lastLoad=last?`${String(last.maxLoad).replace(".",",")} kg`:null;
+  const lastDate=last?plDate(last.date).slice(0,5):null;
+  // Dwie kolumny (dziś / ostatnio) i przycisk o stałej szerokości:
+  // w każdej karcie pola stoją w tym samym miejscu, a w wąskiej kolumnie
+  // kurczą się kolumny, nie przycisk. Pole dostaje trochę więcej, żeby przy
+  // 320 px zmieściło sześć znaków. Podpisy nad polami, bo obok nie ma
+  // miejsca na telefonie.
+  const cap={fontSize:10.5,color:INK.soft,lineHeight:1.2,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"};
   return(
-    <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginTop:8}}>
-      <label style={{display:"flex",alignItems:"center",gap:6,fontSize:10.5,color:INK.soft}}>
-        <span>maks.</span>
-        <input value={text} inputMode="decimal" aria-label={`${label} — maksymalne obciążenie w kg`}
-          onChange={e=>setText(e.target.value)} onBlur={commit}
-          onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur();if(e.key==="Escape")setText(show(value));}}
-          placeholder="—"
-          style={{width:64,padding:"5px 8px",borderRadius:7,border:`1px solid ${value!=null?accent+"66":"#2a2e3c"}`,
-            background:"#0d0f16",color:value!=null?"#f0f0f0":"#9a9a9a",fontSize:12,fontFamily:MONO,textAlign:"right",outline:"none"}}/>
-        <span>kg</span>
+    <div style={{display:"grid",gridTemplateColumns:`minmax(0,1.2fr) minmax(0,1fr)${onHistoria?" auto":""}`,gap:8,alignItems:"end",marginTop:10}}>
+      <label style={{display:"flex",flexDirection:"column",gap:4,minWidth:0}}>
+        <span style={cap}>max dziś</span>
+        <span style={{position:"relative",display:"block",maxWidth:112}}>
+          <input value={text} inputMode="decimal" aria-label={`${label} — maksymalne obciążenie dziś w kg`}
+            onChange={e=>setText(e.target.value)} onBlur={commit}
+            onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur();if(e.key==="Escape")setText(show(value));}}
+            placeholder="—"
+            style={{display:"block",width:"100%",boxSizing:"border-box",height:36,padding:"0 21px 0 6px",borderRadius:7,
+              border:`1px solid ${value!=null?accent+"66":"#2a2e3c"}`,background:"#0d0f16",
+              color:value!=null?"#f0f0f0":"#9a9a9a",fontSize:12,fontFamily:MONO,textAlign:"right",outline:"none"}}/>
+          <span aria-hidden="true" style={{position:"absolute",right:6,top:"50%",transform:"translateY(-50%)",
+            fontSize:10.5,color:INK.faint,pointerEvents:"none"}}>kg</span>
+        </span>
       </label>
-      {last&&<span style={{fontSize:10.5,color:INK.faint}}>ostatnio {String(last.maxLoad).replace(".",",")} kg · {plDate(last.date).slice(0,5)}</span>}
+      <div style={{display:"flex",flexDirection:"column",gap:4,minWidth:0}}>
+        <span style={cap}>ostatnio</span>
+        <div title={last?`${lastLoad} · ${lastDate}`:undefined}
+          style={{height:36,display:"flex",flexDirection:"column",justifyContent:"center",minWidth:0}}>
+          {last?(
+            <>
+              <span style={{...cap,fontSize:12,fontFamily:MONO,color:"#c9c9c9"}}>{lastLoad}</span>
+              <span style={{...cap,fontSize:10,color:INK.faint,marginTop:2}}>{lastDate}</span>
+            </>
+          ):<span style={{...cap,fontSize:12,color:INK.faint}}>—</span>}
+        </div>
+      </div>
       {onHistoria&&(
         <button onClick={onHistoria} aria-expanded={!!historia} aria-label={`${label} — historia ciężarów`}
-          style={{marginLeft:"auto",minHeight:36,padding:"4px 11px",borderRadius:8,cursor:"pointer",fontSize:11,
+          style={{height:36,padding:"0 10px",borderRadius:8,cursor:"pointer",fontSize:11,whiteSpace:"nowrap",
             background:historia?accent+"22":"transparent",border:`1px solid ${historia?accent+"88":"#2a2e3c"}`,
             color:historia?"#f0f0f0":INK.soft}}>
           📈 {historia?"zwiń":"progres"}
@@ -275,39 +301,49 @@ function LoadHistory({name,accent,isMobile}){
   );
 }
 
+// Wspólny wygląd tagów pod nazwą (serie, ciężar, przerwa, tętno). Długi tekst
+// łamie się w środku tagu zamiast wypychać go poza kartę.
+const tag=(bg,color)=>({fontSize:10,fontWeight:700,background:bg,color,padding:"1px 8px",borderRadius:20,
+  maxWidth:"100%",boxSizing:"border-box",overflowWrap:"anywhere"});
+
+// Wpis planu: u góry checkbox z nazwą i tagami, niżej na całą szerokość karty
+// ciężar i rozwijana sekcja. Opis z planu siedzi w tej sekcji razem ze
+// zdjęciami — na liście zostaje to, co potrzebne w trakcie serii.
 function PlanExercise({ex,accent,entry,last,onToggle,onLoad,isMobile}){
   const done=!!entry?.done;
   const [hist,setHist]=useState(false);
   // Zdjęcia i kroki z biblioteki, jeśli nazwa z planu ją tam znajduje.
   const lib=findExercise(ex.name);
+  const hasGuide=!!(ex.desc||lib?.img||lib?.how);
   const [guide,setGuide]=useState(false);
   return(
     <div style={{background:"#0a0a0a",border:`1px solid ${done?"#232630":accent+"28"}`,borderLeft:`3px solid ${done?"#2f3a34":accent}`,
-      borderRadius:10,padding:"11px 13px",marginBottom:9,display:"flex",gap:10,alignItems:"flex-start"}}>
-      <DoneBox done={done} accent={accent} label={ex.name} onToggle={onToggle}/>
-      <div style={{flex:1,minWidth:0}}>
-        <div style={{fontSize:13.5,fontWeight:600,color:done?"#7a7a7a":"#f0f0f0",lineHeight:1.35,
-          textDecoration:done?"line-through":"none"}}>
-          {ex.name}
+      borderRadius:10,padding:"11px 13px",marginBottom:9,minWidth:0}}>
+      <div style={{display:"flex",gap:10,alignItems:"flex-start"}}>
+        <DoneBox done={done} accent={accent} label={ex.name} onToggle={onToggle}/>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{fontSize:13.5,fontWeight:600,color:done?"#7a7a7a":"#f0f0f0",lineHeight:1.35,overflowWrap:"anywhere",
+            textDecoration:done?"line-through":"none"}}>
+            {ex.name}
+          </div>
+          <div style={{display:"flex",flexWrap:"wrap",gap:6,marginTop:5,opacity:done?0.55:1}}>
+            <span style={tag(accent+"30",accent)}>{ex.sets}</span>
+            {ex.load&&<span style={tag("rgba(255,255,255,0.06)","#aaa")}>{ex.load}</span>}
+            {ex.rest&&<span style={tag("rgba(255,255,255,0.04)",INK.soft)}>⏸ {ex.rest}</span>}
+          </div>
         </div>
-        <div style={{display:"flex",flexWrap:"wrap",gap:6,marginTop:5,opacity:done?0.55:1}}>
-          <span style={{fontSize:10,fontWeight:700,background:accent+"30",color:accent,padding:"1px 8px",borderRadius:20}}>{ex.sets}</span>
-          {ex.load&&<span style={{fontSize:10,fontWeight:700,background:"rgba(255,255,255,0.06)",color:"#aaa",padding:"1px 8px",borderRadius:20}}>{ex.load}</span>}
-          {ex.rest&&<span style={{fontSize:10,fontWeight:700,background:"rgba(255,255,255,0.04)",color:INK.soft,padding:"1px 8px",borderRadius:20}}>⏸ {ex.rest}</span>}
-        </div>
-        <LoadField value={entry?.maxLoad??null} last={last} accent={accent} label={ex.name} onSave={onLoad}
-          historia={hist} onHistoria={()=>setHist(v=>!v)}/>
-        {hist&&<LoadHistory name={ex.name} accent={accent} isMobile={isMobile}/>}
-        {ex.desc&&<div style={{fontSize:11.5,color:done?"#6a6a6a":"#9a9a9a",lineHeight:1.55,marginTop:7}}>{ex.desc}</div>}
-        {lib&&(lib.img||lib.how)&&(
-          <button type="button" aria-expanded={guide} onClick={()=>setGuide(v=>!v)}
-            style={{marginTop:8,minHeight:36,padding:"0 12px",background:"transparent",border:`1px solid ${accent}44`,borderRadius:8,
-              color:accent,fontSize:12,fontWeight:700,cursor:"pointer"}}>
-            {guide?"▴ Zwiń":lib.img?"▾ Zdjęcia i technika":"▾ Jak to zrobić"}
-          </button>
-        )}
-        {guide&&lib&&<ExerciseGuide ex={lib}/>}
       </div>
+      <LoadField value={entry?.maxLoad??null} last={last} accent={accent} label={ex.name} onSave={onLoad}
+        historia={hist} onHistoria={()=>setHist(v=>!v)}/>
+      {hist&&<LoadHistory name={ex.name} accent={accent} isMobile={isMobile}/>}
+      {hasGuide&&(
+        <button type="button" aria-expanded={guide} onClick={()=>setGuide(v=>!v)}
+          style={{marginTop:8,width:"100%",minHeight:36,padding:"0 12px",background:"transparent",border:`1px solid ${accent}44`,borderRadius:8,
+            color:accent,fontSize:12,fontWeight:700,cursor:"pointer",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
+          {guide?"▴ Zwiń":lib?.img?"▾ Opis, zdjęcia i technika":lib?.how?"▾ Opis i technika":"▾ Opis"}
+        </button>
+      )}
+      {guide&&<ExerciseGuide ex={lib} intro={ex.desc}/>}
     </div>
   );
 }
@@ -424,27 +460,29 @@ function PlanDayPanel({plan,dayKey,day,age,hovered,onPickMuscle,isMobile,fill=fa
               const label=v.name||day.cardio.machine||"Cardio";
               const vdone=!!entry("cardio",i)?.done;
               return(
-                <div key={i} style={{marginTop:i?10:9,paddingTop:i?10:0,borderTop:i?"1px solid #1c1c1c":"none",
-                  display:"flex",gap:10,alignItems:"flex-start"}}>
-                  <DoneBox done={vdone} accent={accent} label={label}
-                    onToggle={()=>save("cardio",i,label,{done:!vdone})}/>
-                  <div style={{flex:1,minWidth:0}}>
-                    {v.name&&<div style={{fontSize:11,fontWeight:700,color:vdone?"#6a6a6a":"#c9c9c9",marginBottom:5,
-                      textDecoration:vdone?"line-through":"none"}}>{v.name}</div>}
-                    <div style={{display:"flex",flexWrap:"wrap",gap:6,opacity:vdone?0.55:1}}>
-                      <span style={{fontSize:10,fontWeight:700,background:accent+"30",color:accent,padding:"1px 8px",borderRadius:20}}>{v.time}</span>
-                      <span style={{fontSize:10,fontWeight:700,background:"rgba(255,255,255,0.06)",color:"#aaa",padding:"1px 8px",borderRadius:20}}>{v.hrFrom}–{v.hrTo}% HRmax</span>
-                      {hr&&<span style={{fontSize:10,fontWeight:700,background:accent+"1e",color:accent,padding:"1px 8px",borderRadius:20}}>{Math.round(hr*v.hrFrom/100)}–{Math.round(hr*v.hrTo/100)} ud./min</span>}
+                <div key={i} style={{marginTop:i?10:9,paddingTop:i?10:0,borderTop:i?"1px solid #1c1c1c":"none",minWidth:0}}>
+                  <div style={{display:"flex",gap:10,alignItems:"flex-start"}}>
+                    <DoneBox done={vdone} accent={accent} label={label}
+                      onToggle={()=>save("cardio",i,label,{done:!vdone})}/>
+                    <div style={{flex:1,minWidth:0}}>
+                      {v.name&&<div style={{fontSize:11,fontWeight:700,color:vdone?"#6a6a6a":"#c9c9c9",marginBottom:5,overflowWrap:"anywhere",
+                        textDecoration:vdone?"line-through":"none"}}>{v.name}</div>}
+                      <div style={{display:"flex",flexWrap:"wrap",gap:6,opacity:vdone?0.55:1}}>
+                        <span style={tag(accent+"30",accent)}>{v.time}</span>
+                        <span style={tag("rgba(255,255,255,0.06)","#aaa")}>{v.hrFrom}–{v.hrTo}% HRmax</span>
+                        {hr&&<span style={tag(accent+"1e",accent)}>{Math.round(hr*v.hrFrom/100)}–{Math.round(hr*v.hrTo/100)} ud./min</span>}
+                      </div>
                     </div>
-                    {/* Wariant cardio też ma co notować — opór na orbitreku czy
-                        poziom na bieżni działa jak ciężar: jest punktem odniesienia
-                        na następny tydzień. Ta sama ścieżka zapisu, inny „rodzaj". */}
-                    <LoadField value={entry("cardio",i)?.maxLoad??null} last={exLast(plan.id,"cardio",dayKey,i)}
-                      accent={accent} label={label} onSave={n=>save("cardio",i,label,{maxLoad:n})}
-                      historia={histCardio===i} onHistoria={()=>setHistCardio(x=>x===i?null:i)}/>
-                    {histCardio===i&&<LoadHistory name={label} accent={accent} isMobile={isMobile}/>}
-                    {v.desc&&<div style={{fontSize:11.5,color:vdone?"#6a6a6a":"#9a9a9a",lineHeight:1.55,marginTop:6}}>{v.desc}</div>}
                   </div>
+                  {/* Wariant cardio też ma co notować — opór na orbitreku czy
+                      poziom na bieżni działa jak ciężar: jest punktem odniesienia
+                      na następny tydzień. Ta sama ścieżka zapisu, inny „rodzaj". */}
+                  <LoadField value={entry("cardio",i)?.maxLoad??null} last={exLast(plan.id,"cardio",dayKey,i)}
+                    accent={accent} label={label} onSave={n=>save("cardio",i,label,{maxLoad:n})}
+                    historia={histCardio===i} onHistoria={()=>setHistCardio(x=>x===i?null:i)}/>
+                  {histCardio===i&&<LoadHistory name={label} accent={accent} isMobile={isMobile}/>}
+                  {/* Cardio nie ma zdjęć, więc opis zostaje na wierzchu. */}
+                  {v.desc&&<div style={{fontSize:11.5,color:vdone?"#6a6a6a":"#9a9a9a",lineHeight:1.55,marginTop:8}}>{v.desc}</div>}
                 </div>
               );
             })}
