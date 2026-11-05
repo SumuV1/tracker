@@ -57,6 +57,10 @@ app.use(express.static(path.join(__dirname, "public"), {
   setHeaders(res, filePath) {
     if (filePath.includes(`${path.sep}assets${path.sep}`)) {
       res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    } else if (filePath.includes(`${path.sep}exercises${path.sep}`)) {
+      // Zdjęcia ćwiczeń nie mają hasha, ale zmieniają się rzadko: tydzień
+      // w cache zamiast pytania serwera o każde z kilkuset przy przewijaniu.
+      res.setHeader("Cache-Control", "public, max-age=604800");
     } else {
       res.setHeader("Cache-Control", "no-cache");
     }

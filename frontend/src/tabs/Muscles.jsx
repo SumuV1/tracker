@@ -65,6 +65,9 @@ function BodySVG({selected,hovered,onHover,onClick,viewBox=BODY_VIEW.both,plan=n
 // nie ma — sylwetka ma ~1100 px wysokości i panel lądował poza ekranem), tylko
 // wjeżdża od dołu nad wszystkim, jak okno dodawania produktu.
 function ExercisePanel({muscleId,onClose,sheet=false}){
+  // Rozwinięta karta: klucz z mięśniem, żeby po zmianie mięśnia nic nie
+  // zostawało otwarte. Zdjęcia ładują się dopiero po rozwinięciu.
+  const [open,setOpen]=useState(null);
   const m=MUSCLES[muscleId];
   if(!m)return null;
   const all=exercisesFor(m,muscleId);
@@ -73,7 +76,9 @@ function ExercisePanel({muscleId,onClose,sheet=false}){
   const renderGroup=(list,title,badge)=>(
     <div style={{marginBottom:16}}>
       <div style={{fontSize:10,fontWeight:700,letterSpacing:"0.1em",color:m.color,marginBottom:10,fontFamily:MONO,display:"flex",alignItems:"center",gap:6}}><span>{badge}</span> {title}</div>
-      {list.map((ex,i)=>(
+      {list.map((ex,i)=>{
+        const key=`${muscleId}:${ex.name}`,isOpen=open===key;
+        return(
         <div key={i} style={{background:"#0a0a0a",border:`1px solid ${m.color}28`,borderLeft:`3px solid ${m.color}`,borderRadius:10,padding:"12px 14px",marginBottom:10}}>
           <div style={{display:"flex",alignItems:"flex-start",gap:8,marginBottom:6}}>
             <span style={{fontSize:18,flexShrink:0}}>{ex.icon}</span>
@@ -83,8 +88,40 @@ function ExercisePanel({muscleId,onClose,sheet=false}){
             </div>
           </div>
           <div style={{fontSize:11.5,color:"#9a9a9a",lineHeight:1.55,paddingLeft:26}}>💡 {ex.tip}</div>
+          {ex.how&&(
+            <button type="button" aria-expanded={isOpen} onClick={()=>setOpen(isOpen?null:key)}
+              style={{marginTop:8,width:"100%",minHeight:40,background:"transparent",border:`1px solid ${m.color}44`,borderRadius:8,
+                color:m.color,fontSize:12,fontWeight:700,cursor:"pointer"}}>
+              {isOpen?"▴ Zwiń":"▾ Jak to zrobić"}
+            </button>
+          )}
+          {isOpen&&(
+            <div style={{marginTop:10}}>
+              {/* Zdjęcia: free-exercise-db (domena publiczna) — 0 to pozycja
+                  startowa, 1 to środek ruchu. */}
+              {ex.img&&(
+                <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:6,marginBottom:10}}>
+                  {[["0","Start"],["1","Środek ruchu"]].map(([n,label])=>(
+                    <figure key={n} style={{margin:0,minWidth:0}}>
+                      <img src={`/exercises/${ex.img}/${n}.webp`} alt={`${ex.name} — ${label.toLowerCase()}`} loading="lazy"
+                        style={{display:"block",width:"100%",aspectRatio:"3 / 2",objectFit:"contain",background:"#000",borderRadius:6}}/>
+                      <figcaption style={{fontSize:10,color:INK.muted,marginTop:3,textAlign:"center"}}>{n==="0"?"1.":"2."} {label}</figcaption>
+                    </figure>
+                  ))}
+                </div>
+              )}
+              <ol style={{margin:0,paddingLeft:20,fontSize:12,color:"#cfcfcf",lineHeight:1.55}}>
+                {ex.how.map((step,j)=>(
+                  <li key={j} style={{marginBottom:4}}>
+                    <b style={{color:"#f0f0f0"}}>{["Pozycja","Ruch","Powrót"][j]}:</b> {step}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
         </div>
-      ))}
+        );
+      })}
     </div>
   );
   return(
