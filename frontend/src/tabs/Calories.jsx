@@ -8,7 +8,7 @@ import { CalYearView } from "../components/calendar.jsx";
 import { useApp } from "../lib/appContext.js";
 import RecipeEditor from "./RecipeEditor.jsx";
 import { FOOD_CATEGORIES } from "../../../shared/foodCategories.mjs";
-import { mealsOf, earlyIds, checkTime, fmtMin, fmtGap, MEAL_GAP_MIN } from "../lib/mealGap.js";
+import { mealsOf, earlyIds, checkTime, fmtMin, fmtGap, nowHHMM, MEAL_GAP_MIN } from "../lib/mealGap.js";
 
 // Pole formularza: `width:100%` z box-sizing, bo input typu number bez tego ma
 // własną szerokość (~150 px) i siatka auto-fit nie potrafi go ścisnąć —
@@ -16,7 +16,7 @@ import { mealsOf, earlyIds, checkTime, fmtMin, fmtGap, MEAL_GAP_MIN } from "../l
 const FIELD={width:"100%",boxSizing:"border-box",minWidth:0,background:"#0a0a0a",border:"1px solid #333",borderRadius:8,padding:"9px 12px",color:"#fff",fontSize:14,outline:"none"};
 
 export default function CaloriesTab(){
-  const { mealTime, setMealTime, editMealTime, setEditMealTime, foodCats, addFood, addMeasurement, bf, bfCol, bmiInfo, bmiTab, bmiVal, calDate, calcAll, chartMetric, closeCustomForm, closeModal, customForm, dailyTotals, dayGroups, dayLoading, deleteCatalogFood, deleteMeasurement, editFoodId, editGramsId, dishes, editGramsVal, ensureYear, error, filtered, foodTab, foodsTruncated, importOff, offCat, setOffCat, grams, gramsNum, isMobile, isWide, measForm, measurements, modal, n1, offInfo, offLoading, offQuery, offResults, openGroups, profile, removeEntry, saveCustomFood, saveGrams, search, searchOff, selCat, selFood, serverProfile, setBmiTab, setCalDate, setChartMetric, setCustomForm, setEditGramsId, setEditGramsVal, setError, setGrams, setMeasForm, setFoodTab, setModal, setOffInfo, setOffQuery, setOffResults, setOpenGroups, setProfile, setSearch, setSelCat, setSelFood, setShowCustomForm, setShowMeasForm, showCustomForm, showMeasForm, startEditFood, tdee, todayEntries, totToday }=useApp();
+  const { mealStep, setMealStep, mealAdded, mealTime, setMealTime, editMealTime, setEditMealTime, foodCats, addFood, addMeasurement, bf, bfCol, bmiInfo, bmiTab, bmiVal, calDate, calcAll, chartMetric, closeCustomForm, closeModal, customForm, dailyTotals, dayGroups, dayLoading, deleteCatalogFood, deleteMeasurement, editFoodId, editGramsId, dishes, editGramsVal, ensureYear, error, filtered, foodTab, foodsTruncated, importOff, offCat, setOffCat, grams, gramsNum, isMobile, isWide, measForm, measurements, modal, n1, offInfo, offLoading, offQuery, offResults, openGroups, profile, removeEntry, saveCustomFood, saveGrams, search, searchOff, selCat, selFood, serverProfile, setBmiTab, setCalDate, setChartMetric, setCustomForm, setEditGramsId, setEditGramsVal, setError, setGrams, setMeasForm, setFoodTab, setModal, setOffInfo, setOffQuery, setOffResults, setOpenGroups, setProfile, setSearch, setSelCat, setSelFood, setShowCustomForm, setShowMeasForm, showCustomForm, showMeasForm, startEditFood, tdee, todayEntries, totToday }=useApp();
   // Edytor przepisu: null = zamknięty, {} = nowy, obiekt dania = edycja.
   const [recipeEd,setRecipeEd]=useState(null);
   // Posiłki dnia z godzinami i wpisy zjedzone za wcześnie (< 3 h po poprzednim).
@@ -24,6 +24,9 @@ export default function CaloriesTab(){
   const early=earlyIds(meals);
   const timeCheck=checkTime(meals,mealTime);
   const warnTime=timeCheck?.kind==="early"||timeCheck?.kind==="tight";
+  // W kroku produktów wpisy tego posiłku są już na liście dnia, więc ocena
+  // godziny mówi „ten sam posiłek" — czerwień zostaje, jeśli on sam wypadł za wcześnie.
+  const mealWarn=warnTime||(timeCheck?.kind==="same"&&timeCheck.meal.early);
   // Samo „," albo „." przechodzi przez filtr pola, ale liczbą nie jest.
   // Produkt z bazy wbudowanej: wartości tylko do odczytu, zapis zmienia
   // wyłącznie oznaczenie „gotowe danie".
@@ -370,7 +373,7 @@ export default function CaloriesTab(){
                 </div>
                 <button onClick={()=>{if(calDate>=today())return;const d=new Date(calDate+"T00:00:00");d.setDate(d.getDate()+1);setCalDate(toISO(d));}} disabled={calDate>=today()} style={{background:calDate>=today()?"#161616":"#222",border:"none",borderRadius:8,color:calDate>=today()?INK.faint:"#aaa",cursor:calDate>=today()?"default":"pointer",fontSize:16,width:30,height:30,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>›</button>
               </div>
-              <button onClick={()=>setModal(true)} style={{background:"linear-gradient(135deg,#667eea,#764ba2)",color:"#fff",border:"none",borderRadius:10,padding:isMobile?"11px 16px":"8px 16px",fontWeight:700,fontSize:13,cursor:"pointer",flexShrink:0,width:isMobile?"100%":"auto"}}>➕ Dodaj produkt</button>
+              <button onClick={()=>setModal(true)} style={{background:"linear-gradient(135deg,#667eea,#764ba2)",color:"#fff",border:"none",borderRadius:10,padding:isMobile?"11px 16px":"8px 16px",fontWeight:700,fontSize:13,cursor:"pointer",flexShrink:0,width:isMobile?"100%":"auto"}}>➕ Dodaj posiłek</button>
             </div>
             <div style={{display:"flex",gap:8,alignItems:"center"}}>
               <input type="date" value={calDate} max={today()} onChange={e=>e.target.value&&setCalDate(e.target.value)} style={{background:"#0a0a0a",border:"1px solid #333",borderRadius:8,padding:"6px 10px",color:"#fff",fontSize:12,colorScheme:"dark",outline:"none"}}/>
@@ -469,13 +472,13 @@ export default function CaloriesTab(){
       )}
     </div>
     {modal&&(
-      <div role="dialog" aria-modal="true" aria-label="Dodaj produkt" tabIndex={-1}
+      <div role="dialog" aria-modal="true" aria-label="Dodaj posiłek" tabIndex={-1}
         style={{position:"fixed",inset:0,background:"rgba(0,0,0,.6)",zIndex:999,display:"flex",alignItems:isMobile?"flex-end":"center",justifyContent:"center",padding:isMobile?0:20}}
         onClick={e=>{if(e.target===e.currentTarget)closeModal();}}>
         {/* na telefonie panel dolny, na desktopie wyśrodkowane okno */}
         <div style={{background:"#161616",borderRadius:isMobile?"20px 20px 0 0":16,padding:isMobile?"20px 16px calc(20px + env(safe-area-inset-bottom))":24,width:"100%",maxWidth:600,maxHeight:isMobile?"88vh":"85vh",overflowY:"auto",boxShadow:"0 -8px 40px rgba(0,0,0,.4)"}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
-            <h3 style={{margin:0,fontSize:17,fontWeight:700}}>Dodaj produkt</h3>
+            <h3 style={{margin:0,fontSize:17,fontWeight:700}}>Dodaj posiłek</h3>
             {/* Jedyne wyjście z okna na telefonie — pełny cel dotyku, nie 32 px.
                 Przy zablokowanym przewijaniu strony nietrafienie w ✕ zostawia
                 użytkownika w oknie, z którego nie ma jak wyjść. */}
@@ -488,6 +491,93 @@ export default function CaloriesTab(){
               color:"#f87171",fontSize:13,display:"flex",justifyContent:"space-between",alignItems:"center",gap:10}}>
               <span>{error}</span>
               <button onClick={()=>setError("")} aria-label="Zamknij" style={{background:"none",border:"none",color:"#f87171",cursor:"pointer",fontSize:16,flexShrink:0}}>✕</button>
+            </div>
+          )}
+          {/* Krok 1: godzina. Odstęp od poprzedniego posiłku widać, zanim
+              wybierze się pierwszy produkt — za wcześnie to czerwone pole,
+              komunikat i przycisk, ale dalej można przejść: to zalecenie. */}
+          {mealStep==="time"&&(
+            <div>
+              <label htmlFor="meal-time" style={{display:"block",fontSize:13,fontWeight:600,color:"#aaa",marginBottom:8}}>O której jesz?</label>
+              <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:12}}>
+                <input id="meal-time" type="time" value={mealTime} autoFocus={!isMobile} onChange={e=>setMealTime(e.target.value)}
+                  onKeyDown={e=>{if(e.key==="Enter")setMealStep("products");}}
+                  style={{width:"auto",minWidth:130,maxWidth:"100%",minHeight:48,padding:"6px 12px",borderRadius:10,fontSize:20,fontWeight:700,
+                    fontVariantNumeric:"tabular-nums",colorScheme:"dark",outline:"none",
+                    border:`1px solid ${warnTime?"#dc2626":"#333"}`,background:warnTime?"#2a1010":"#0a0a0a",color:warnTime?"#fca5a5":"#fff"}}/>
+                {calDate===today()&&(
+                  <button type="button" onClick={()=>setMealTime(nowHHMM())}
+                    style={{minHeight:44,background:"transparent",border:"1px solid #333",borderRadius:10,color:"#ccc",fontSize:13,padding:"0 14px",cursor:"pointer"}}>Teraz</button>
+                )}
+                {mealTime&&(
+                  <button type="button" onClick={()=>setMealTime("")}
+                    style={{minHeight:44,background:"transparent",border:"1px solid #333",borderRadius:10,color:INK.soft,fontSize:13,padding:"0 14px",cursor:"pointer"}}>bez godziny</button>
+                )}
+              </div>
+              {!mealTime&&<div style={{fontSize:12,color:INK.soft,marginBottom:12}}>Bez godziny posiłek nie liczy się do odstępów.</div>}
+              {timeCheck?.kind==="early"&&(
+                <div role="alert" style={{background:"#2a1010",border:"1px solid #dc2626",borderRadius:10,padding:"10px 12px",marginBottom:12,fontSize:13,color:"#fca5a5",lineHeight:1.5}}>
+                  <b style={{color:"#f87171"}}>⏳ Jeszcze za wcześnie na posiłek.</b> Od poprzedniego ({fmtMin(timeCheck.prev.end)}) minęło dopiero {fmtGap(timeCheck.gap)} — zalecane minimum to 3 h
+                  {timeCheck.ok<24*60?<>, czyli od <b style={{color:"#fff"}}>{fmtMin(timeCheck.ok)}</b>.</>:"."}
+                </div>
+              )}
+              {timeCheck?.kind==="tight"&&(
+                <div role="alert" style={{background:"#2a1010",border:"1px solid #dc2626",borderRadius:10,padding:"10px 12px",marginBottom:12,fontSize:13,color:"#fca5a5",lineHeight:1.5}}>
+                  <b style={{color:"#f87171"}}>⏳ Za blisko następnego posiłku.</b> Do posiłku z {fmtMin(timeCheck.next.start)} zostaje tylko {fmtGap(timeCheck.gap)} — zalecane minimum to 3 h.
+                </div>
+              )}
+              {timeCheck?.kind==="same"&&(
+                <div style={{fontSize:12.5,color:timeCheck.meal.early?"#f87171":INK.soft,marginBottom:12}}>
+                  Dopiszesz produkty do posiłku z {fmtMin(timeCheck.meal.start)}{timeCheck.meal.early?" — ten posiłek wypadł za wcześnie.":"."}
+                </div>
+              )}
+              {timeCheck?.kind==="ok"&&(
+                <div style={{fontSize:12.5,color:"#4ade80",marginBottom:12}}>
+                  {timeCheck.prev?`✓ ${fmtGap(timeCheck.gap)} od poprzedniego posiłku (${fmtMin(timeCheck.prev.end)}).`:"✓ Pierwszy posiłek tego dnia."}
+                </div>
+              )}
+              {meals.length>0&&(
+                <div style={{fontSize:11.5,color:INK.muted,marginBottom:14,lineHeight:1.6}}>
+                  Posiłki tego dnia: {meals.map(m=>(
+                    <span key={m.start} style={{color:m.early?"#f87171":"#bbb",fontVariantNumeric:"tabular-nums",marginRight:8,whiteSpace:"nowrap"}}>{fmtMin(m.start)}</span>
+                  ))}
+                </div>
+              )}
+              <button type="button" onClick={()=>setMealStep("products")}
+                style={{width:"100%",minHeight:48,borderRadius:12,border:"none",cursor:"pointer",color:"#fff",fontWeight:700,fontSize:15,
+                  background:warnTime?"linear-gradient(135deg,#b91c1c,#7f1d1d)":"linear-gradient(135deg,#667eea,#764ba2)"}}>
+                {warnTime?"⏳ Dalej mimo to — wybierz produkty":"Dalej — wybierz produkty →"}
+              </button>
+            </div>
+          )}
+          {mealStep==="products"&&(<>
+          {/* Krok 2: produkty. Nagłówek trzyma godzinę posiłku; zmienić ją
+              można, dopóki nic nie zostało dopisane — później przez ✎ na liście. */}
+          <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:10,padding:"8px 10px",borderRadius:10,
+            background:mealWarn?"#2a1010":"#0d0f16",border:`1px solid ${mealWarn?"#dc2626":"#262a38"}`}}>
+            <span style={{fontSize:13.5,fontWeight:700,color:mealWarn?"#fca5a5":"#f0f0f0",flex:"1 1 auto",minWidth:0}}>
+              🕐 {mealTime?<>Posiłek o <span style={{fontVariantNumeric:"tabular-nums"}}>{mealTime}</span></>:"Posiłek bez godziny"}
+              {mealWarn&&<span style={{fontSize:11.5,fontWeight:600,color:"#f87171"}}> · ⏳ za wcześnie</span>}
+            </span>
+            {mealAdded.length===0&&(
+              <button type="button" onClick={()=>setMealStep("time")}
+                style={{minHeight:36,background:"transparent",border:"1px solid #333",borderRadius:8,color:"#ccc",fontSize:12,padding:"0 12px",cursor:"pointer"}}>zmień godzinę</button>
+            )}
+          </div>
+          {mealAdded.length>0&&(
+            <div style={{background:"#0d0f16",border:"1px solid #1e2130",borderRadius:10,padding:"8px 10px",marginBottom:10}}>
+              <div style={{fontSize:11,color:INK.muted,marginBottom:4}}>W tym posiłku</div>
+              {mealAdded.map(e=>(
+                <div key={e.id} style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:12.5,padding:"2px 0"}}>
+                  <span style={{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",color:"#ddd"}}>{e.name} · {n1(e.grams)} g</span>
+                  <span style={{flexShrink:0,color:NUTRIENT.kcal,fontWeight:700}}>{Math.round(e.kcal)} kcal</span>
+                </div>
+              ))}
+              <div style={{display:"flex",alignItems:"center",gap:8,marginTop:8,borderTop:"1px solid #1e2130",paddingTop:8}}>
+                <span style={{flex:1,fontSize:12.5,color:"#bbb"}}>Razem <b style={{color:NUTRIENT.kcal}}>{Math.round(mealAdded.reduce((a,e)=>a+e.kcal,0))} kcal</b></span>
+                <button type="button" onClick={closeModal}
+                  style={{minHeight:40,padding:"0 16px",borderRadius:10,border:"none",background:"#14351f",color:"#4ade80",fontWeight:700,fontSize:13,cursor:"pointer"}}>✓ Gotowe</button>
+              </div>
             </div>
           )}
           <div style={{display:"flex",gap:4,background:"#0a0a0a",borderRadius:10,padding:3,marginBottom:10}}>
@@ -642,39 +732,6 @@ export default function CaloriesTab(){
                   style={{width:90,padding:"7px 10px",borderRadius:8,border:`1px solid ${grams!==""&&!(gramsNum>0)?"#6b2020":"#333"}`,background:"#161616",color:"#fff",fontSize:14,outline:"none"}}/>
                 {!(gramsNum>0)&&<span style={{fontSize:11,color:INK.soft}}>Wpisz ilość większą od zera</span>}
               </div>
-              {/* Godzina posiłku: z niej liczy się odstęp od poprzedniego. Za
-                  wcześnie nie blokuje dodania — to zalecenie, nie zakaz — ale
-                  pole, komunikat i przycisk robią się czerwone. */}
-              <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:10,flexWrap:"wrap"}}>
-                <label htmlFor="meal-time" style={{fontSize:13,fontWeight:600,color:"#888",whiteSpace:"nowrap"}}>Godzina:</label>
-                <input id="meal-time" type="time" value={mealTime} onChange={e=>setMealTime(e.target.value)}
-                  style={{width:"auto",minWidth:110,maxWidth:"100%",padding:"6px 10px",borderRadius:8,fontSize:14,colorScheme:"dark",outline:"none",
-                    border:`1px solid ${warnTime?"#dc2626":"#333"}`,
-                    background:warnTime?"#2a1010":"#161616",color:warnTime?"#fca5a5":"#fff"}}/>
-                {mealTime
-                  ?<button type="button" onClick={()=>setMealTime("")}
-                    style={{background:"transparent",border:"1px solid #333",borderRadius:8,color:INK.soft,fontSize:12,padding:"6px 10px",cursor:"pointer"}}>bez godziny</button>
-                  :<span style={{fontSize:11,color:INK.soft}}>bez godziny — nie liczy się do odstępów</span>}
-              </div>
-              {timeCheck?.kind==="early"&&(
-                <div role="alert" style={{background:"#2a1010",border:"1px solid #dc2626",borderRadius:8,padding:"8px 10px",marginBottom:10,fontSize:12,color:"#fca5a5",lineHeight:1.5}}>
-                  <b style={{color:"#f87171"}}>⏳ Jeszcze za wcześnie na posiłek.</b> Od poprzedniego ({fmtMin(timeCheck.prev.end)}) minęło dopiero {fmtGap(timeCheck.gap)} — zalecane minimum to 3 h
-                  {timeCheck.ok<24*60?<>, czyli od <b style={{color:"#fff"}}>{fmtMin(timeCheck.ok)}</b>.</>:"."}
-                </div>
-              )}
-              {timeCheck?.kind==="tight"&&(
-                <div role="alert" style={{background:"#2a1010",border:"1px solid #dc2626",borderRadius:8,padding:"8px 10px",marginBottom:10,fontSize:12,color:"#fca5a5",lineHeight:1.5}}>
-                  <b style={{color:"#f87171"}}>⏳ Za blisko następnego posiłku.</b> Do posiłku z {fmtMin(timeCheck.next.start)} zostaje tylko {fmtGap(timeCheck.gap)} — zalecane minimum to 3 h.
-                </div>
-              )}
-              {timeCheck?.kind==="same"&&(
-                <div style={{fontSize:11.5,color:timeCheck.meal.early?"#f87171":INK.soft,marginBottom:10}}>
-                  Dopisujesz do posiłku z {fmtMin(timeCheck.meal.start)}{timeCheck.meal.early?" — ten posiłek wypadł za wcześnie.":"."}
-                </div>
-              )}
-              {timeCheck?.kind==="ok"&&timeCheck.prev&&(
-                <div style={{fontSize:11.5,color:"#4ade80",marginBottom:10}}>✓ {fmtGap(timeCheck.gap)} od poprzedniego posiłku ({fmtMin(timeCheck.prev.end)}).</div>
-              )}
               <div style={{display:"flex",gap:8}}>
                 {[["Kcal",Math.round(selFood.kcal*gramsNum/100),NUTRIENT.kcal],["B",(selFood.proteinG*gramsNum/100).toFixed(1)+"g",NUTRIENT.protein],["W",(selFood.carbsG*gramsNum/100).toFixed(1)+"g",NUTRIENT.carbs],["T",(selFood.fatG*gramsNum/100).toFixed(1)+"g",NUTRIENT.fat]].map(([k,v,c])=>(
                   <div key={k} style={{flex:1,textAlign:"center",background:"#161616",borderRadius:8,padding:"8px 4px"}}>
@@ -685,9 +742,10 @@ export default function CaloriesTab(){
               </div>
             </div>
           )}
-          {foodTab!=="new"&&<button onClick={addFood} disabled={!selFood||!(gramsNum>0)} style={{width:"100%",padding:"13px",borderRadius:12,border:"none",background:selFood&&gramsNum>0?(warnTime?"linear-gradient(135deg,#b91c1c,#7f1d1d)":"linear-gradient(135deg,#667eea,#764ba2)"):"#222",color:selFood&&gramsNum>0?"#fff":INK.muted,fontWeight:700,fontSize:15,cursor:selFood&&gramsNum>0?"pointer":"not-allowed"}}>
-            {selFood&&warnTime?"⏳ Dodaj mimo to":"✅ Dodaj produkt"}
+          {foodTab!=="new"&&<button onClick={addFood} disabled={!selFood||!(gramsNum>0)} style={{width:"100%",padding:"13px",borderRadius:12,border:"none",background:selFood&&gramsNum>0?"linear-gradient(135deg,#667eea,#764ba2)":"#222",color:selFood&&gramsNum>0?"#fff":INK.muted,fontWeight:700,fontSize:15,cursor:selFood&&gramsNum>0?"pointer":"not-allowed"}}>
+            ➕ Dodaj do posiłku
           </button>}
+          </>)}
         </div>
       </div>
     )}

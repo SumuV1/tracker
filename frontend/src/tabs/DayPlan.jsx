@@ -83,9 +83,14 @@ const readMode = () => { try { return localStorage.getItem(MODE_KEY) === "week" 
 const saveMode = m => { try { localStorage.setItem(MODE_KEY, m); } catch { /* bez pamięci trybu */ } };
 
 // ── Grafik ──
-// Dzień: jedna kolumna na całą szerokość. Tydzień: siedem kolumn od
-// poniedziałku na tej samej osi doby — nawyki obowiązują codziennie, więc każda
-// kolumna ma te same bloki, a różni się odhaczeniem z danego dnia.
+// Dzień: dzisiejsza oś doby. Tydzień: ta sama oś, ale z siedmioma dniami
+// ułożonymi obok siebie na taśmie — na ekranie zawsze jeden dzień na całą
+// szerokość, a resztę tygodnia odsłania przesunięcie palcem w lewo/prawo
+// (albo strzałki i dni w nagłówku). Jeden gest to zawsze jeden dzień, a za
+// niedzielą/poniedziałkiem zaczyna się sąsiedni tydzień. Natywne przewijanie
+// z przyciąganiem przy szybkim ruchu przeskakiwało dwa dni, stąd własny gest.
+// Nawyki obowiązują codziennie, więc każdy dzień ma te same bloki, a różni się
+// odhaczeniem.
 export default function DayPlan() {
   const { habits, isChecked, todayStr, isMobile, ensureYear } = useApp();
   const now = useNow();
@@ -93,27 +98,83 @@ export default function DayPlan() {
   const [mode, setModeState] = useState(readMode);
   const setMode = m => { setModeState(m); saveMode(m); };
   const [weekOffset, setWeekOffset] = useState(0);
+  const [active, setActive] = useState(0); // indeks dnia widocznego w tygodniu
   const [open, setOpen] = useState(null); // { id, date }
   const scrollRef = useRef(null);
+  const trackRef = useRef(null);  // taśma siedmiu dni
+  const animRef = useRef(false);  // czy następna zmiana dnia ma animację
+  // Dzień, na który ma wskoczyć przewijanie po zmianie tygodnia (strzałka
+  // z poniedziałku wstecz ląduje na niedzieli poprzedniego tygodnia).
+  const pendingIdx = useRef(null);
   // Oś wypełnia ekran do dołu, ale nie mniej niż ~3/4 wysokości okna: na
   // telefonie nad osią stoją nagłówek, opis i przełącznik widoków, więc samo
   // „do dołu" dawało trzy godziny. Po przewinięciu strony oś zajmuje ekran.
   const height = useFitHeight(scrollRef, true, { min: Math.max(420, Math.round(window.innerHeight * 0.72)) });
-  // Szerokość paska przewijania osi — o tyle cofa się nagłówek dni tygodnia,
-  // żeby kolumny nad osią stały dokładnie nad kolumnami bloków.
-  const [sbw, setSbw] = useState(0);
-  useLayoutEffect(() => {
-    const el = scrollRef.current;
-    if (el) setSbw(el.offsetWidth - el.clientWidth);
-  }, [height, mode]);
 
   const week = mode === "week";
   const wd = weekDates(weekOffset);
-  const cols = week ? wd.map(toISO) : [todayStr];
-  const weekHasToday = cols.includes(todayStr);
+  const weekIso = wd.map(toISO);
+  const todayIdx = weekIso.indexOf(todayStr);
+  const cols = week ? weekIso : [todayStr];
+  const shownDay = week ? weekIso[active] : todayStr;
   // Tydzień sprzed stycznia potrzebuje odhaczeń z poprzedniego roku.
   const years = [...new Set(cols.map(d => +d.slice(0, 4)))].join(",");
   useEffect(() => { for (const y of years.split(",")) ensureYear(+y); }, [years, ensureYear]);
+
+  // Po wejściu w tydzień albo zmianie tygodnia: dziś (w bieżącym tygodniu),
+  // dzień wskazany strzałką/gestem albo poniedziałek — bez animacji, bo to skok.
+  useLayoutEffect(() => {
+    if (!week) return;
+    animRef.current = false;
+    setActive(pendingIdx.current ?? (todayIdx >= 0 ? todayIdx : 0));
+    pendingIdx.current = null;
+  }, [week, weekOffset]);
+  // Położenie taśmy ustawiamy ręcznie, nie przez `style` w JSX: w trakcie
+  // gestu przesuwa ją palec, a React nie może tego nadpisywać przy renderze.
+  const place = (dx = 0, anim = false) => {
+    const t = trackRef.current; if (!t) return;
+    t.style.transition = anim ? "transform .25s ease-out" : "none";
+    t.style.transform = `translateX(calc(${-active * 100}% + ${dx}px))`;
+  };
+  useLayoutEffect(() => { if (week) place(0, animRef.current); animRef.current = true; }, [week, active, weekOffset]);
+  const goIdx = idx => { animRef.current = true; setActive(idx); };
+  // O dzień; za brzegiem tygodnia przechodzi do sąsiedniego.
+  const goDay = delta => {
+    const idx = active + delta;
+    if (idx < 0) { pendingIdx.current = 6; setWeekOffset(o => o - 1); }
+    else if (idx > 6) { pendingIdx.current = 0; setWeekOffset(o => o + 1); }
+    else goIdx(idx);
+  };
+  // Gest palcem. `touch-action: pan-y` zostawia przeglądarce pionowe
+  // przewijanie godzin; ruch w bok obsługujemy sami. Kierunek ustala się raz,
+  // po pierwszych kilku pikselach — skos nie przesuwa naraz dnia i godzin.
+  const drag = useRef(null);
+  const onTouchStart = e => { const p = e.touches[0]; drag.current = { x: p.clientX, y: p.clientY, t: Date.now(), axis: null, dx: 0 }; };
+  const onTouchMove = e => {
+    const d = drag.current; if (!d) return;
+    const p = e.touches[0], dx = p.clientX - d.x, dy = p.clientY - d.y;
+    if (!d.axis && Math.hypot(dx, dy) > 8) d.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+    if (d.axis !== "x") return;
+    d.dx = dx; place(dx);
+  };
+  const onTouchEnd = () => {
+    const d = drag.current; drag.current = null;
+    if (!d || d.axis !== "x") return;
+    const w = trackRef.current?.parentElement.clientWidth || 1;
+    const fast = Math.abs(d.dx) / Math.max(1, Date.now() - d.t) > 0.35;
+    if (Math.abs(d.dx) > w * 0.2 || (fast && Math.abs(d.dx) > 30)) goDay(d.dx < 0 ? 1 : -1);
+    else place(0, true); // za krótko — dzień wraca na miejsce
+  };
+  // Gładzik na komputerze: przesunięcie dwoma palcami w bok, jeden dzień na
+  // gest — kolejne zdarzenia tego samego ruchu czekają na przerwę.
+  const wheel = useRef({ acc: 0, until: 0 });
+  const onWheel = e => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    const w = wheel.current, now = Date.now();
+    if (now < w.until) { w.until = now + 250; return; }
+    w.acc += e.deltaX;
+    if (Math.abs(w.acc) > 40) { goDay(w.acc > 0 ? 1 : -1); w.acc = 0; w.until = now + 250; }
+  };
 
   const timed = habits.filter(h => h.reminderTime);
   const untimed = habits.filter(h => !h.reminderTime);
@@ -139,32 +200,63 @@ export default function DayPlan() {
     if (scrolled.current || !height) return;
     scrolled.current = true; scrollToNow();
   }, [height]);
+  const goNow = () => {
+    if (week && weekOffset !== 0) setWeekOffset(0); // efekt tygodnia ustawi dziś
+    else if (week) goIdx(todayIdx);
+    requestAnimationFrame(() => scrollToNow(true));
+  };
 
-  const dateLabel = now.toLocaleDateString("pl-PL", { weekday: "long", day: "numeric", month: "long" });
+  const longDate = d => { const t = d.toLocaleDateString("pl-PL", { weekday: "long", day: "numeric", month: "long" }); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const showNow = shownDay === todayStr;
   const pad = isMobile ? 12 : 16;
   const navBtn = { width: isMobile ? 44 : 34, minHeight: isMobile ? 44 : 34, borderRadius: 10, border: "1px solid #2a2c33",
     background: "transparent", color: "#ccc", fontSize: 18, cursor: "pointer", flexShrink: 0 };
   const segBtn = on => ({ flex: 1, minHeight: isMobile ? 40 : 32, border: "none", borderRadius: 8, cursor: "pointer", fontSize: 13,
     fontWeight: 600, background: on ? "#2a2a2a" : "transparent", color: on ? "#fff" : INK.soft });
-  // W tygodniu kolumna ma na telefonie ~40 px — blok pokazuje sam początek nazwy.
-  const compact = week;
+
+  const dayBlocks = date => blocks.map(({ h, start, end, col, cols: n }) => {
+    const cat = catOf(h); const done = isChecked(h.id, date);
+    const hgt = Math.max(18, (end - start) * PPM - 2);
+    const tall = hgt >= 36;
+    return (
+      <button key={h.id} type="button" onClick={() => setOpen({ id: h.id, date })}
+        aria-label={`${h.name}, ${week ? `${WD[weekIso.indexOf(date)]} ${+date.slice(8)}, ` : ""}${span(h)}, ${h.required ? "obowiązkowy" : "opcjonalny"}${done ? ", zrobione" : ""}`}
+        style={{ ...blockLook(cat.color, h.required), position: "absolute", top: y(start) + 1, height: hgt,
+          left: `calc(${(col / n) * 100}% + 1px)`, width: `calc(${100 / n}% - 2px)`,
+          borderRadius: 6, padding: tall ? "4px 7px" : "0 7px", textAlign: "left", cursor: "pointer", overflow: "hidden",
+          display: "flex", flexDirection: tall ? "column" : "row", alignItems: tall ? "stretch" : "center", gap: tall ? 1 : 6,
+          opacity: done ? 0.55 : 1, zIndex: 1 }}>
+        <span style={{ fontSize: 12, fontWeight: 700, lineHeight: 1.25, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+          textDecoration: done ? "line-through" : "none", minWidth: 0 }}>{done && "✓ "}{h.name}</span>
+        <span style={{ fontSize: 11, lineHeight: 1.25, opacity: 0.85, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>
+          {tall ? span(h) : h.reminderTime}
+        </span>
+      </button>
+    );
+  });
+  // Linia bieżącej godziny w polu dnia. Etykieta i kropka stoją osobno na
+  // podziałce — taśma dni przycina wszystko, co wystaje poza jej brzeg.
+  const nowLine = (
+    <div aria-hidden="true" style={{ position: "absolute", top: y(nowMin + now.getSeconds() / 60) - 0.5, left: 0, right: 0, height: 1,
+      background: RED, zIndex: 3, pointerEvents: "none" }} />
+  );
 
   return (
-    <div style={{ maxWidth: week ? 1100 : 720, margin: "0 auto" }}>
+    <div style={{ maxWidth: 720, margin: "0 auto" }}>
       <div style={{ background: "#121317", border: "1px solid #1e1e1e", borderRadius: 14, overflow: "hidden" }}>
 
         {/* ── nagłówek: dzień/tydzień, przełącznik, bilans, legenda ── */}
         <div style={{ padding: `${isMobile ? 12 : 14}px ${pad}px ${isMobile ? 10 : 12}px`, borderBottom: "1px solid #1e1e1e" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 11, color: INK.muted, fontWeight: 700, letterSpacing: 1 }}>
-                {!week ? "DZIŚ" : weekOffset === 0 ? "TEN TYDZIEŃ" : weekOffset === -1 ? "POPRZEDNI TYDZIEŃ" : weekOffset === 1 ? "NASTĘPNY TYDZIEŃ" : "TYDZIEŃ"}
+              <div style={{ fontSize: 11, color: INK.muted, fontWeight: 700, letterSpacing: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {!week ? "DZIŚ" : `${weekOffset === 0 ? "TEN TYDZIEŃ" : weekOffset === -1 ? "POPRZEDNI TYDZIEŃ" : weekOffset === 1 ? "NASTĘPNY TYDZIEŃ" : "TYDZIEŃ"} · ${weekRange(wd).toUpperCase()}`}
               </div>
               <div style={{ fontSize: 17, fontWeight: 700, color: "#f1f1f1", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {week ? weekRange(wd) : dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1)}
+                {longDate(week ? wd[active] : now)}
               </div>
             </div>
-            <button type="button" onClick={() => { setWeekOffset(0); requestAnimationFrame(() => scrollToNow(true)); }}
+            <button type="button" onClick={goNow}
               style={{ minHeight: isMobile ? 44 : 34, padding: "0 14px", borderRadius: 10, border: `1px solid ${RED}66`, background: "transparent",
                 color: RED, fontWeight: 700, fontSize: 13, cursor: "pointer", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
               Teraz {fmtMin(nowMin)}
@@ -177,8 +269,8 @@ export default function DayPlan() {
             </div>
             {week && (
               <div style={{ display: "flex", gap: 6, marginLeft: "auto" }}>
-                <button type="button" aria-label="Poprzedni tydzień" onClick={() => setWeekOffset(o => o - 1)} style={navBtn}>‹</button>
-                <button type="button" aria-label="Następny tydzień" onClick={() => setWeekOffset(o => o + 1)} style={navBtn}>›</button>
+                <button type="button" aria-label="Poprzedni dzień" onClick={() => goDay(-1)} style={navBtn}>‹</button>
+                <button type="button" aria-label="Następny dzień" onClick={() => goDay(1)} style={navBtn}>›</button>
               </div>
             )}
           </div>
@@ -198,10 +290,10 @@ export default function DayPlan() {
             <div style={{ fontSize: 11, color: INK.muted, marginBottom: 6 }}>Bez godziny — tapnij, żeby ustawić</div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {untimed.map(h => {
-                const cat = catOf(h); const done = isChecked(h.id, todayStr);
+                const cat = catOf(h); const done = isChecked(h.id, shownDay);
                 return (
-                  <button key={h.id} type="button" onClick={() => setOpen({ id: h.id, date: todayStr })}
-                    aria-label={`${h.name}, bez godziny, ${h.required ? "obowiązkowy" : "opcjonalny"}${done ? ", zrobione dziś" : ""}`}
+                  <button key={h.id} type="button" onClick={() => setOpen({ id: h.id, date: shownDay })}
+                    aria-label={`${h.name}, bez godziny, ${h.required ? "obowiązkowy" : "opcjonalny"}${done ? ", zrobione" : ""}`}
                     style={{ ...blockLook(cat.color, h.required), minHeight: isMobile ? 40 : 32, maxWidth: "100%", borderRadius: 8,
                       padding: "0 10px", fontSize: 12.5, fontWeight: 600, cursor: "pointer", opacity: done ? 0.55 : 1,
                       overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -213,19 +305,21 @@ export default function DayPlan() {
           </div>
         )}
 
-        {/* ── dni tygodnia nad kolumnami ── */}
+        {/* ── dni tygodnia: który jest na ekranie, tapnięcie przenosi ── */}
         {week && (
-          <div style={{ display: "flex", borderBottom: "1px solid #1e1e1e", paddingLeft: GUTTER + 4, paddingRight: (isMobile ? 6 : 10) + sbw }}>
+          <div role="group" aria-label="Dzień tygodnia" style={{ display: "flex", gap: 2, padding: `6px ${pad - 4}px`, borderBottom: "1px solid #1e1e1e" }}>
             {wd.map((d, i) => {
-              const iso = cols[i], isToday = iso === todayStr;
+              const iso = weekIso[i], isToday = iso === todayStr, on = i === active;
               return (
-                <div key={iso} style={{ flex: "1 1 0", minWidth: 0, textAlign: "center", padding: "6px 0 5px",
-                  color: isToday ? RED : iso < todayStr ? INK.soft : "#ddd" }}>
+                <button key={iso} type="button" aria-pressed={on} aria-label={longDate(d)} onClick={() => goIdx(i)}
+                  style={{ flex: "1 1 0", minWidth: 0, minHeight: 48, padding: "4px 0", borderRadius: 10, cursor: "pointer",
+                    border: `1px solid ${on ? "#3a3c44" : "transparent"}`, background: on ? "#1d1f26" : "transparent",
+                    color: isToday ? RED : on ? "#f1f1f1" : iso < todayStr ? INK.soft : "#bbb" }}>
                   <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: 0.5 }}>{WD[i]}</div>
                   <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 24, height: 24, marginTop: 2,
                     borderRadius: 12, fontSize: 13, fontWeight: 700, fontVariantNumeric: "tabular-nums",
                     background: isToday ? RED : "transparent", color: isToday ? "#121317" : "inherit" }}>{d.getDate()}</div>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -248,7 +342,7 @@ export default function DayPlan() {
             {/* Podziałka godzin; 23:59 zamyka dobę na dolnej linii. */}
             {[...Array.from({ length: 24 }, (_, h) => [h * 60, `${String(h).padStart(2, "0")}:00`]), [DAY_MIN, "23:59"]].map(([m, label]) => {
               // Etykieta pod czerwoną godziną znika, zamiast prześwitywać spod niej.
-              const hidden = weekHasToday && Math.abs(m - nowMin) * PPM < 14;
+              const hidden = showNow && Math.abs(m - nowMin) * PPM < 14;
               return (
                 <div key={label} aria-hidden="true" style={{ position: "absolute", top: y(m), left: 0, width: GUTTER - 12, transform: "translateY(-50%)",
                   textAlign: "right", fontSize: 11, lineHeight: 1, color: INK.faint, fontVariantNumeric: "tabular-nums", visibility: hidden ? "hidden" : "visible" }}>
@@ -257,61 +351,39 @@ export default function DayPlan() {
               );
             })}
 
-            {/* Kolumny dni z blokami nawyków */}
-            <div style={{ position: "absolute", top: 0, bottom: 0, left: GUTTER + 4, right: isMobile ? 6 : 10, display: "flex" }}>
-              {cols.map((date, ci) => (
-                <div key={date} style={{ position: "relative", flex: "1 1 0", minWidth: 0,
-                  borderLeft: week && ci ? "1px solid #1e1f24" : "none",
-                  background: week && date === todayStr ? "rgba(242,92,84,0.05)" : "transparent" }}>
-                  {blocks.map(({ h, start, end, col, cols: n }) => {
-                    const cat = catOf(h); const done = isChecked(h.id, date);
-                    const hgt = Math.max(18, (end - start) * PPM - 2);
-                    const tall = hgt >= 36;
-                    return (
-                      <button key={h.id} type="button" onClick={() => setOpen({ id: h.id, date })}
-                        aria-label={`${h.name}, ${week ? `${WD[ci]} ${wd[ci].getDate()}, ` : ""}${span(h)}, ${h.required ? "obowiązkowy" : "opcjonalny"}${done ? ", zrobione" : ""}`}
-                        style={{ ...blockLook(cat.color, h.required), position: "absolute", top: y(start) + 1, height: hgt,
-                          left: `calc(${(col / n) * 100}% + 1px)`, width: `calc(${100 / n}% - 2px)`,
-                          borderRadius: compact ? 4 : 6, padding: compact ? "2px 3px" : tall ? "4px 7px" : "0 7px", textAlign: "left", cursor: "pointer", overflow: "hidden",
-                          display: "flex", flexDirection: tall || compact ? "column" : "row", alignItems: tall || compact ? "stretch" : "center", gap: tall ? 1 : 6,
-                          opacity: done ? 0.55 : 1, zIndex: 1 }}>
-                        {compact ? (
-                          // Wąska kolumna: nazwa zawija się, ile wejdzie w wysokość bloku.
-                          <span style={{ fontSize: isMobile ? 9.5 : 11, fontWeight: 700, lineHeight: 1.15, overflowWrap: "anywhere",
-                            textDecoration: done ? "line-through" : "none" }}>{done && "✓"}{h.name}</span>
-                        ) : (<>
-                          <span style={{ fontSize: 12, fontWeight: 700, lineHeight: 1.25, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-                            textDecoration: done ? "line-through" : "none", minWidth: 0 }}>{done && "✓ "}{h.name}</span>
-                          <span style={{ fontSize: 11, lineHeight: 1.25, opacity: 0.85, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>
-                            {tall ? span(h) : h.reminderTime}
-                          </span>
-                        </>)}
-                      </button>
-                    );
-                  })}
+            {/* Pole bloków: dzień albo taśma siedmiu dni. Pionowo przewija się
+                oś (rodzic), w bok przesuwa się taśma — o jeden dzień na gest. */}
+            {week ? (
+              <div className="grafik-swipe" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}
+                onWheel={onWheel}
+                style={{ position: "absolute", top: 0, bottom: 0, left: GUTTER + 4, right: isMobile ? 6 : 10, overflow: "hidden", touchAction: "pan-y" }}>
+                <div ref={trackRef} style={{ display: "flex", height: "100%", willChange: "transform" }}>
+                  {weekIso.map((date, i) => (
+                    <div key={date} aria-hidden={i !== active} style={{ position: "relative", flex: "0 0 100%", visibility: Math.abs(i - active) > 1 ? "hidden" : "visible" }}>
+                      {dayBlocks(date)}
+                      {date === todayStr && nowLine}
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </div>
+            ) : (
+              <div style={{ position: "absolute", top: 0, bottom: 0, left: GUTTER + 4, right: isMobile ? 6 : 10 }}>
+                {dayBlocks(todayStr)}
+                {nowLine}
+              </div>
+            )}
 
-            {/* Bieżąca godzina: etykieta na podziałce, kropka na krawędzi osi
-                i cienka linia przez pole bloków (w tygodniu — przez dzisiejszą
-                kolumnę), ponad nimi. W innym tygodniu jej nie ma. */}
-            {weekHasToday && (() => {
-              const ti = cols.indexOf(todayStr), n = cols.length;
-              const lineL = week ? `calc(${GUTTER + 4}px + (100% - ${GUTTER + 4 + (isMobile ? 6 : 10)}px) * ${ti / n})` : `${GUTTER - 6}px`;
-              const lineW = week ? `calc((100% - ${GUTTER + 4 + (isMobile ? 6 : 10)}px) / ${n})` : `calc(100% - ${GUTTER - 6}px)`;
-              return (
-                <div aria-label={`Teraz ${fmtMin(nowMin)}`} role="img"
-                  style={{ position: "absolute", top: y(nowMin + now.getSeconds() / 60), left: 0, right: 0, height: 0, zIndex: 3, pointerEvents: "none" }}>
-                  <span style={{ position: "absolute", left: 2, width: GUTTER - 8, top: 0, transform: "translateY(-50%)", textAlign: "center",
-                    background: "#121317", border: `1px solid ${RED}`, borderRadius: 6, padding: "2px 0", fontSize: 11, fontWeight: 700,
-                    color: RED, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{fmtMin(nowMin)}</span>
-                  {week && <span style={{ position: "absolute", left: GUTTER - 6, width: `calc(${lineL} - ${GUTTER - 6}px)`, top: -0.5, height: 1, background: RED, opacity: 0.35 }} />}
-                  <span style={{ position: "absolute", left: lineL, width: lineW, top: -0.5, height: 1, background: RED }} />
-                  <span style={{ position: "absolute", left: week ? `calc(${lineL} - 4px)` : GUTTER - 4, top: -4, width: 9, height: 9, borderRadius: "50%", background: RED }} />
-                </div>
-              );
-            })()}
+            {/* Bieżąca godzina na podziałce — gdy na ekranie jest dziś. */}
+            {showNow && (
+              <div aria-label={`Teraz ${fmtMin(nowMin)}`} role="img"
+                style={{ position: "absolute", top: y(nowMin + now.getSeconds() / 60), left: 0, width: GUTTER + 4, height: 0, zIndex: 3, pointerEvents: "none" }}>
+                <span style={{ position: "absolute", left: 2, width: GUTTER - 8, top: 0, transform: "translateY(-50%)", textAlign: "center",
+                  background: "#121317", border: `1px solid ${RED}`, borderRadius: 6, padding: "2px 0", fontSize: 11, fontWeight: 700,
+                  color: RED, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{fmtMin(nowMin)}</span>
+                <span style={{ position: "absolute", left: GUTTER - 6, width: 10, top: -0.5, height: 1, background: RED }} />
+                <span style={{ position: "absolute", left: GUTTER - 4, top: -4, width: 9, height: 9, borderRadius: "50%", background: RED }} />
+              </div>
+            )}
           </div>
         </div>
 
