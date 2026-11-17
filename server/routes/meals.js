@@ -1,13 +1,14 @@
 import express from "express";
 import { query } from "../db.js";
-import { wrap, reqDate, reqText, reqNumber, optNumber, reqId, BadRequest } from "../http.js";
+import { wrap, reqDate, reqText, reqNumber, optNumber, optTime, reqId, BadRequest } from "../http.js";
 
 export const mealRoutes = express.Router();
 
 const SELECT_ENTRY = `
   SELECT id, day, food_id AS "foodId", name, grams, kcal,
          protein_g AS "proteinG", carbs_g AS "carbsG",
-         fat_g AS "fatG", fiber_g AS "fiberG", salt_g AS "saltG"
+         fat_g AS "fatG", fiber_g AS "fiberG", salt_g AS "saltG",
+         to_char(eaten_at, 'HH24:MI') AS "eatenAt"
     FROM meal_entries`;
 
 // Sumy dzienne za rok — to zapytanie zastępuje ściąganie całego dziennika
@@ -48,11 +49,12 @@ mealRoutes.post("/", wrap(async (req, res) => {
   }
   const { rows } = await query(
     `INSERT INTO meal_entries
-       (user_id, day, food_id, name, grams, kcal, protein_g, carbs_g, fat_g, fiber_g, salt_g)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+       (user_id, day, food_id, name, grams, kcal, protein_g, carbs_g, fat_g, fiber_g, salt_g, eaten_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
      RETURNING id, day, food_id AS "foodId", name, grams, kcal,
                protein_g AS "proteinG", carbs_g AS "carbsG",
-               fat_g AS "fatG", fiber_g AS "fiberG", salt_g AS "saltG"`,
+               fat_g AS "fatG", fiber_g AS "fiberG", salt_g AS "saltG",
+               to_char(eaten_at, 'HH24:MI') AS "eatenAt"`,
     [
       req.user.id,
       reqDate(b.day, "day"),
@@ -65,36 +67,44 @@ mealRoutes.post("/", wrap(async (req, res) => {
       optNumber(b.fatG, "fatG", { min: 0, max: 10000 }) ?? 0,
       optNumber(b.fiberG, "fiberG", { min: 0, max: 10000 }) ?? 0,
       optNumber(b.saltG, "saltG", { min: 0, max: 10000 }) ?? 0,
+      optTime(b.eatenAt, "eatenAt"),
     ]
   );
   res.status(201).json(rows[0]);
 }));
 
-// Zmiana gramatury istniejącego wpisu. Wartości odżywcze skalujemy
-// proporcjonalnie do tego, co zapisano przy dodaniu, zamiast liczyć je od nowa
-// z produktu: wpis jest migawką z chwili dodania i ma nią zostać, a produkt
-// mógł od tamtej pory zniknąć (food_id ma ON DELETE SET NULL). Każda zmiana
-// zaokrągla do 0,01 g, czyli o rząd wielkości poniżej tego, co widać
+// Zmiana gramatury i/lub godziny istniejącego wpisu. Wartości odżywcze
+// skalujemy proporcjonalnie do tego, co zapisano przy dodaniu, zamiast liczyć
+// je od nowa z produktu: wpis jest migawką z chwili dodania i ma nią zostać,
+// a produkt mógł od tamtej pory zniknąć (food_id ma ON DELETE SET NULL). Każda
+// zmiana zaokrągla do 0,01 g, czyli o rząd wielkości poniżej tego, co widać
 // w interfejsie — powrót do poprzedniej gramatury odtwarza wartości z tą
 // dokładnością, a nie co do cyfry.
 // Wszystkie wyrażenia po prawej stronie SET widzą wartości sprzed zmiany,
-// dlatego dzielenie przez `grams` bierze jeszcze starą gramaturę.
+// dlatego dzielenie przez `grams` bierze jeszcze starą gramaturę. Bez nowej
+// gramatury `coalesce` podstawia starą i wartości zostają, jakie były.
+// Godzinę zmienia tylko obecne w żądaniu pole `eatenAt` (null ją czyści).
 mealRoutes.patch("/:id", wrap(async (req, res) => {
-  const grams = reqNumber((req.body || {}).grams, "grams", { min: 0.1, max: 100000 });
+  const b = req.body || {};
+  const hasGrams = b.grams !== undefined, hasTime = Object.hasOwn(b, "eatenAt");
+  if (!hasGrams && !hasTime) throw new BadRequest('Podaj "grams" albo "eatenAt".');
+  const grams = hasGrams ? reqNumber(b.grams, "grams", { min: 0.1, max: 100000 }) : null;
   const { rows } = await query(
     `UPDATE meal_entries SET
-       kcal      = round(kcal      * $3::numeric / grams, 2),
-       protein_g = round(protein_g * $3::numeric / grams, 2),
-       carbs_g   = round(carbs_g   * $3::numeric / grams, 2),
-       fat_g     = round(fat_g     * $3::numeric / grams, 2),
-       fiber_g   = round(fiber_g   * $3::numeric / grams, 2),
-       salt_g    = round(salt_g    * $3::numeric / grams, 2),
-       grams     = $3::numeric
+       kcal      = round(kcal      * coalesce($3::numeric, grams) / grams, 2),
+       protein_g = round(protein_g * coalesce($3::numeric, grams) / grams, 2),
+       carbs_g   = round(carbs_g   * coalesce($3::numeric, grams) / grams, 2),
+       fat_g     = round(fat_g     * coalesce($3::numeric, grams) / grams, 2),
+       fiber_g   = round(fiber_g   * coalesce($3::numeric, grams) / grams, 2),
+       salt_g    = round(salt_g    * coalesce($3::numeric, grams) / grams, 2),
+       grams     = coalesce($3::numeric, grams),
+       eaten_at  = CASE WHEN $4 THEN $5::time ELSE eaten_at END
      WHERE id = $1 AND user_id = $2
      RETURNING id, day, food_id AS "foodId", name, grams, kcal,
                protein_g AS "proteinG", carbs_g AS "carbsG",
-               fat_g AS "fatG", fiber_g AS "fiberG", salt_g AS "saltG"`,
-    [reqId(req.params.id), req.user.id, grams]
+               fat_g AS "fatG", fiber_g AS "fiberG", salt_g AS "saltG",
+               to_char(eaten_at, 'HH24:MI') AS "eatenAt"`,
+    [reqId(req.params.id), req.user.id, grams, hasTime, hasTime ? optTime(b.eatenAt, "eatenAt") : null]
   );
   if (!rows.length) return res.status(404).json({ error: "Nie ma takiego wpisu." });
   res.json(rows[0]);

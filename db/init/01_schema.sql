@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS habits (
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS habits_user_idx ON habits (user_id);
--- Plan dnia: nawyk z godziną to blok na osi doby, od reminder_time przez
+-- Grafik: nawyk z godziną to blok na osi doby, od reminder_time przez
 -- duration_min minut. Obowiązkowy rysuje się pełnym kolorem, opcjonalny
 -- w paski. Starym nawykom domyślne wartości dają pół godziny i obowiązek.
 ALTER TABLE habits ADD COLUMN IF NOT EXISTS duration_min smallint NOT NULL DEFAULT 30 CHECK (duration_min BETWEEN 5 AND 720);
@@ -212,6 +212,9 @@ CREATE TABLE IF NOT EXISTS meal_entries (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS meal_entries_user_day_idx ON meal_entries (user_id, day);
+-- Godzina posiłku (NULL = nie podano; starsze wpisy jej nie mają). Z niej
+-- liczy się odstęp między posiłkami — zalecane minimum to 3 godziny.
+ALTER TABLE meal_entries ADD COLUMN IF NOT EXISTS eaten_at time;
 
 -- ── Lista niewolnika ──────────────────────────────────────────────────────
 -- Odwrotność nawyku: rzeczy, od których użytkownik trzyma się z daleka.

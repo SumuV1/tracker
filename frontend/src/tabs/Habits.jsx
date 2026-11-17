@@ -9,17 +9,17 @@ import GoalsView from "./Goals.jsx";
 import DayPlan from "./DayPlan.jsx";
 import { ViewSwitch } from "../components/ViewSwitch.jsx";
 
-// Trzy widoki zakładki: nawyki (codzienne kroki), plan dnia (te same nawyki
-// na osi doby) i cele (kierunek, pod który się je podpina). Widok wynika
-// z adresu — /nawyki, /nawyki/plan albo /nawyki/cele.
-const HAB_VIEWS=[["nawyki","🌱 Nawyki"],["plan","🗓 Plan dnia"],["cele","🎯 Cele"]];
+// Trzy widoki zakładki: nawyki (codzienne kroki), grafik (te same nawyki
+// na osi doby, dnia albo tygodnia) i cele (kierunek, pod który się je
+// podpina). Widok wynika z adresu — /nawyki, /nawyki/grafik albo /nawyki/cele.
+const HAB_VIEWS=[["nawyki","🌱 Nawyki"],["plan","🗓 Grafik"],["cele","🎯 Cele"]];
 
 export default function HabitsTab(){
   const { habView, setHabView, isMobile }=useApp();
   return(
     <div>
       <TabIntro eyebrow="NAWYKI I CELE" color="#4ade80">
-        Odhaczaj nawyki każdego dnia — sześciokąt pokazuje, ile już za Tobą. Plan dnia rozkłada je na godziny, cele zbierają pod jeden kierunek.
+        Odhaczaj nawyki każdego dnia — sześciokąt pokazuje, ile już za Tobą. Grafik rozkłada je na godziny dnia i tygodnia, cele zbierają pod jeden kierunek.
       </TabIntro>
       <ViewSwitch opts={HAB_VIEWS} value={habView} onChange={setHabView} isMobile={isMobile}/>
       {habView==="cele"?<GoalsView/>:habView==="plan"?<DayPlan/>:<HabitsView/>}
