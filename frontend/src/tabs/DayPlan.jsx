@@ -219,7 +219,7 @@ export default function DayPlan() {
     const hgt = Math.max(18, (end - start) * PPM - 2);
     const tall = hgt >= 36;
     return (
-      <button key={h.id} type="button" onClick={() => setOpen({ id: h.id, date })}
+      <button key={h.id} type="button" onClick={() => setOpen({ id: h.id, date })} data-tap="free"
         aria-label={`${h.name}, ${week ? `${WD[weekIso.indexOf(date)]} ${+date.slice(8)}, ` : ""}${span(h)}, ${h.required ? "obowiązkowy" : "opcjonalny"}${done ? ", zrobione" : ""}`}
         style={{ ...blockLook(cat.color, h.required), position: "absolute", top: y(start) + 1, height: hgt,
           left: `calc(${(col / n) * 100}% + 1px)`, width: `calc(${100 / n}% - 2px)`,
@@ -307,7 +307,7 @@ export default function DayPlan() {
 
         {/* ── dni tygodnia: który jest na ekranie, tapnięcie przenosi ── */}
         {week && (
-          <div role="group" aria-label="Dzień tygodnia" style={{ display: "flex", gap: 2, padding: `6px ${pad - 4}px`, borderBottom: "1px solid #1e1e1e" }}>
+          <div role="group" aria-label="Dzień tygodnia" style={{ display: "flex", gap: 2, padding: `6px ${Math.max(2, pad - 8)}px`, borderBottom: "1px solid #1e1e1e" }}>
             {wd.map((d, i) => {
               const iso = weekIso[i], isToday = iso === todayStr, on = i === active;
               return (

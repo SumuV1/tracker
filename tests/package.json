@@ -1,0 +1,8 @@
+{
+  "name": "sledzik-tests",
+  "private": true,
+  "description": "Zależności testów przeglądarkowych (tests/e2e). Testy jednostkowe i API nie potrzebują niczego poza Node.",
+  "devDependencies": {
+    "puppeteer-core": "^23.11.1"
+  }
+}

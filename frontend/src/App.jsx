@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { api } from "./api.js";
+import { api, outbox } from "./api.js";
+import { overlayLogs, overlayPlanLog } from "./lib/outbox.js";
 import { STATE_MAP } from "./stability.js";
 import { MOBILE, NARROW, WIDE, XWIDE, useMedia, CATEGORIES, FONT, INK, BG, toISO, today, getLast7, getBMILabel, bfColor, plDate, parseDecimal } from "./lib/ui.js";
 import { LoginScreen } from "./components/LoginScreen.jsx";
@@ -279,24 +280,23 @@ export default function App() {
     });
   };
 
-  const saveEx=(planId,kind,dayKey,i,name,patch)=>run(async()=>{
+  // Bez `run`: zapis idzie przez kolejkę (api.setPlanLog), która nie rzuca
+  // przy braku sieci, a `run` blokowałby kolejne tapnięcie do końca
+  // poprzedniego żądania. Odrzucony przez serwer zapis cofa się w
+  // `outbox.start(… dropped)` przeładowaniem dziennika.
+  const saveEx=(planId,kind,dayKey,i,name,patch)=>{
     const key=exKey(planId,kind,dayKey,i);
     const prev=exLog.today[key]||{done:false,maxLoad:null};
     const next={...prev,...patch};
     // Pozycja bez odhaczenia i bez ciężaru nie ma czego pamiętać — serwer
     // kasuje wtedy wiersz, więc i tutaj znika z mapy.
-    const put=e=>setExLog(l=>{const t={...l.today};if(e.done||e.maxLoad!=null)t[key]={...e};else delete t[key];return {...l,today:t};});
-    put(next);
-    try{
-      await api.setPlanLog({planId,dayKey,kind,exIndex:i,exName:name,date:today(),done:!!next.done,maxLoad:next.maxLoad});
+    setExLog(l=>{const t={...l.today};if(next.done||next.maxLoad!=null)t[key]={...next};else delete t[key];return {...l,today:t};});
+    api.setPlanLog({planId,dayKey,kind,exIndex:i,exName:name,date:today(),done:!!next.done,maxLoad:next.maxLoad}).then(()=>{
       // Zapisany ciężar zmienia historię tego ćwiczenia — wyrzucamy ją
       // z pamięci, żeby następne rozwinięcie pokazało świeże dane.
       if(Object.hasOwn(patch,"maxLoad"))setExHistory(p=>{const n={...p};delete n[name];return n;});
-    }catch(e){
-      put(prev);   // cofamy optymistyczną zmianę
-      throw e;
-    }
-  });
+    });
+  };
   const [avoidName,setAvoidName]=useState("");
   const [avoidNote,setAvoidNote]=useState("");
   const [showAvoidForm,setShowAvoidForm]=useState(false);
@@ -325,7 +325,11 @@ export default function App() {
   },[]);
 
   const logout=async()=>{
+    await outbox.flush();
     await api.logout().catch(()=>{});
+    // Kopie odpowiedzi API z service workera (sw.js) — kolejne konto na tym
+    // telefonie nie może zobaczyć danych poprzedniego bez sieci.
+    if(typeof caches!=="undefined")caches.delete("sledzik-api").catch(()=>{});
     setUser(null);setHabits([]);setHabitLogs({});setGoals([]);setServerProfile(null);setShowSettings(false);
     setFoods([]);setDayEntries([]);setDailyTotals({});setKotwice([]);setLoading(true);
     loadedYears.current=new Set([year-1,year]);
@@ -344,7 +348,7 @@ export default function App() {
   const reloadLogs=useCallback(async()=>{
     const [from,to]=yearSpan();
     const rows=await api.logs(`${from}-01-01`,`${to}-12-31`);
-    setHabitLogs(logsToMap(rows));
+    setHabitLogs(overlayLogs(logsToMap(rows),outbox.pending()));
   },[year]);
 
   // Katalog produktów filtruje baza, nie przeglądarka: rośnie z każdym importem
@@ -373,27 +377,65 @@ export default function App() {
     await Promise.all([reloadLogs(),reloadTotals()]);
   },[reloadLogs,reloadTotals]);
 
+  // Bez sieci service worker oddaje ostatnie kopie odpowiedzi; czego w nich
+  // nie ma (np. dziennik planu z nowego dnia), dostaje pustą wartość, a całość
+  // wczytuje się jeszcze raz, gdy sieć wróci (loadTick). Błąd HTTP nadal
+  // przerywa — to nie brak sieci, tylko coś do pokazania.
+  const loadMissed=useRef(false);
+  const [loadTick,setLoadTick]=useState(0);
+  // ── Praca bez sieci ──
+  // Kolejka zapisów konta: rusza po zalogowaniu (i wysyła, co zostało
+  // z poprzedniej sesji), staje przy wylogowaniu. Zapis odrzucony przez
+  // serwer cofa się stanem z serwera; wygasła sesja czeka na logowanie.
+  const [sync,setSync]=useState(outbox.state());
+  const [online,setOnline]=useState(()=>typeof navigator==="undefined"||navigator.onLine!==false);
+  useEffect(()=>outbox.subscribe(setSync),[]);
+  useEffect(()=>{
+    outbox.start(user?.id??null,{
+      dropped:e=>{
+        setError(`Nie udało się zapisać zmiany: ${e.message}`);
+        reloadLogs().catch(()=>{});
+        api.planLog(today()).then(xl=>setExLog({today:overlayPlanLog(exToMap(xl.today),outbox.pending(),today(),exKey),last:exToMap(xl.last)})).catch(()=>{});
+      },
+      auth:()=>{setLoginNotice("Sesja wygasła — zaloguj się ponownie. Odhaczenia zrobione w międzyczasie wyślą się po zalogowaniu.");setUser(null);},
+    });
+  },[user?.id]);
+  useEffect(()=>{
+    const on=()=>{setOnline(true);outbox.flush();if(loadMissed.current)setLoadTick(t=>t+1);};
+    const off=()=>setOnline(false);
+    const visible=()=>{if(document.visibilityState==="visible")outbox.flush();};
+    window.addEventListener("online",on);window.addEventListener("offline",off);
+    document.addEventListener("visibilitychange",visible);
+    return ()=>{window.removeEventListener("online",on);window.removeEventListener("offline",off);document.removeEventListener("visibilitychange",visible);};
+  },[]);
+
   useEffect(()=>{
     if(!user)return;
     (async()=>{
       try{
+        loadMissed.current=false;
+        // Najpierw wysyłka tego, co czeka w kolejce (np. odhaczenia z wczoraj
+        // bez sieci) — inaczej odczyt mógłby wyprzedzić zapis i pokazać stan
+        // sprzed niego. Bez sieci nie czekamy dłużej niż 3 s.
+        await Promise.race([outbox.flush(),new Promise(r=>setTimeout(r,3000))]);
+        const soft=(pr,fallback)=>pr.catch(e=>{if(e.status)throw e;loadMissed.current=true;return fallback;});
         const [h,p,f,c,a,av,ms,pr,ci,tu,pl,xl,dsh,gl]=await Promise.all([
-          api.habits(),api.profile(),api.foods({}),api.foodCategories(),api.anchors(),api.avoid(),
-          api.measurements(),api.principles(),api.checkins(14),api.techniqueUses(30),api.plans(),
-          api.planLog(today()),api.dishes(),api.goals(),
+          soft(api.habits(),[]),soft(api.profile(),{}),soft(api.foods({}),{items:[],truncated:false}),soft(api.foodCategories(),[]),
+          soft(api.anchors(),[]),soft(api.avoid(),[]),soft(api.measurements(),[]),soft(api.principles(),[]),soft(api.checkins(14),[]),
+          soft(api.techniqueUses(30),[]),soft(api.plans(),[]),soft(api.planLog(today()),{today:[],last:[]}),soft(api.dishes(),[]),soft(api.goals(),[]),
         ]);
         setHabits(h);setGoals(gl);setServerProfile(p);setFoods(f.items);setFoodsTruncated(f.truncated);setFoodCats(c);setKotwice(a);setAvoidItems(av);setPlans(pl);
-        setExLog({today:exToMap(xl.today),last:exToMap(xl.last)});setDishes(dsh);
+        setExLog({today:overlayPlanLog(exToMap(xl.today),outbox.pending(),today(),exKey),last:exToMap(xl.last)});setDishes(dsh);
         setMeasurements(ms);setPrinciples(pr);setCheckins(ci);
         setTechUses(Object.fromEntries(tu.map(r=>[r.technique,r])));
         setProfile(profileToForm(p));
-        await Promise.all([reloadLogs(),reloadTotals(),reloadDay(calDate)]);
+        await Promise.all([reloadLogs(),reloadTotals(),reloadDay(calDate)].map(pr=>soft(pr)));
       }catch(e){
         setError(e.message);
       }
       setLoading(false);
     })();
-  },[user,reloadLogs,reloadTotals,reloadDay]);
+  },[user,reloadLogs,reloadTotals,reloadDay,loadTick]);
 
   // Zmiana wybranego dnia dociąga tylko ten dzień, zamiast trzymać w pamięci
   // cały dziennik — sumy roczne przychodzą osobno, policzone w SQL.
@@ -451,17 +493,14 @@ export default function App() {
     const h=await api.patchHabit(id,{name:name.trim()});
     setHabits(x=>x.map(o=>o.id===id?h:o));setEditNameId(null);
   });
-  const toggleHabit=(habitId,date)=>run(async()=>{
+  // Jak saveEx: przez kolejkę, bez `run` — dwa nawyki odhaczone szybko po
+  // sobie to dwa zapisy, a nie jeden zgubiony.
+  const toggleHabit=(habitId,date)=>{
     const key=`${habitId}_${date}`;
     const next=!habitLogs[key];
     setHabitLogs(l=>{const c={...l};if(next)c[key]=true;else delete c[key];return c;});
-    try{
-      await api.setLog(habitId,date,next);
-    }catch(e){
-      await reloadLogs();   // cofamy optymistyczną zmianę stanem z serwera
-      throw e;
-    }
-  });
+    api.setLog(habitId,date,next);
+  };
   const isChecked=(habitId,date)=>!!habitLogs[`${habitId}_${date}`];
   // Seria „do utrzymania": jeśli dziś jeszcze nie odhaczone, liczy się od wczoraj.
   // Wcześniej 30-dniowa seria znikała o północy i wracała po odhaczeniu —
@@ -785,6 +824,15 @@ export default function App() {
           </div>
           {saving&&<span role="status" style={{position:"absolute",top:"100%",right:0,fontSize:11,color:BG.inkSoft,lineHeight:"16px"}}>Zapisywanie…</span>}
         </div>
+
+        {(!online||sync.offline)&&(
+          <div role="status" style={{background:"#161616",border:"1px solid #5a4a1a",borderRadius:12,padding:"10px 14px",
+            marginBottom:16,color:"#f1d58a",fontSize:13,lineHeight:1.5}}>
+            📴 Brak połączenia. {sync.pending
+              ?<>Zmiany czekające na wysłanie: <b>{sync.pending}</b> — pójdą same, gdy sieć wróci.</>
+              :"Widzisz ostatnio zapisane dane; odhaczenia nawyków i ćwiczeń zapiszą się, gdy sieć wróci."}
+          </div>
+        )}
 
         {showSettings&&(
           <div className="rozwin" style={{background:"#161616",border:"1px solid #2a2a2a",borderRadius:12,padding:14,marginBottom:16}}>

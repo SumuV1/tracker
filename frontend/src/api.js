@@ -1,5 +1,7 @@
 // Klient API. Zastąpił shim window.storage — dane nie są już blobem JSON pod
 // jednym kluczem, tylko zwykłymi zasobami wystawionymi przez serwer.
+import { createOutbox } from "./lib/outbox.js";
+
 const BASE = "/api";
 
 export class ApiError extends Error {
@@ -36,6 +38,11 @@ const qs = params =>
     .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
     .join("&");
 
+// Zapisy, które mają przetrwać brak sieci (lib/outbox.js). Klucz to zasób:
+// nowszy stan tego samego odhaczenia zastępuje starszy w kolejce.
+const storage = (() => { try { return globalThis.localStorage || null; } catch { return null; } })();
+export const outbox = createOutbox({ send: (method, path, body) => request(path, { method, body }), storage });
+
 export const api = {
   me: () => request("/auth/me"),
   login: (login, password) => request("/auth/login", { method: "POST", body: { login, password } }),
@@ -48,7 +55,8 @@ export const api = {
   patchHabit: (id, body) => request(`/habits/${id}`, { method: "PATCH", body }),
   deleteHabit: id => request(`/habits/${id}`, { method: "DELETE" }),
   logs: (from, to) => request(`/habits/logs?${qs({ from, to })}`),
-  setLog: (id, day, done) => request(`/habits/${id}/logs/${day}`, { method: done ? "PUT" : "DELETE" }),
+  // Przez kolejkę: obietnica spełnia się także bez sieci (zapis czeka).
+  setLog: (id, day, done) => outbox.put(`log:${id}_${day}`, done ? "PUT" : "DELETE", `/habits/${id}/logs/${day}`),
 
   // Cele ogólne; każdy wiersz niesie `habitIds` podpiętych nawyków.
   goals: () => request("/goals"),
@@ -110,7 +118,8 @@ export const api = {
   planLog: date => request(`/plans/log?${qs({ date })}`),
   planHistory: exName => request(`/plans/history?${qs({ exName })}`),
   // Całe docelowe ustawienie pozycji: { planId, dayKey, kind, exIndex, exName, date, done, maxLoad }.
-  setPlanLog: body => request("/plans/log", { method: "POST", body }),
+  // Też przez kolejkę — ćwiczenie odhacza się tam, gdzie zasięgu bywa najmniej.
+  setPlanLog: body => outbox.put(`plan:${body.planId}|${body.kind}|${body.dayKey}|${body.exIndex}|${body.date}`, "POST", "/plans/log", body),
 
   anchors: () => request("/anchors"),
   addAnchor: body => request("/anchors", { method: "POST", body }),

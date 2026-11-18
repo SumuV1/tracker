@@ -5,3 +5,6 @@ dist
 .env
 certs
 .git
+# Testy nie wchodzą do obrazu (Containerfile kopiuje tylko frontend, server, shared)
+tests
+**/node_modules

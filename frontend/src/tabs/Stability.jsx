@@ -379,7 +379,7 @@ function StabilityView({intro,sw}){
         <select value={kotwicaEmoji} onChange={e=>setKotwicaEmoji(e.target.value)} style={{background:"#0f0f0f",border:"1px solid #333",borderRadius:10,padding:"9px 10px",color:"#fff",fontSize:16,cursor:"pointer",outline:"none"}}>
           {["🎵","🎸","📚","🎮","🚶","🏋️","🎨","🍳","🌳","☕","🎬","🧩","🐟"].map(e=><option key={e} value={e}>{e}</option>)}
         </select>
-        <input value={kotwicaInput} onChange={e=>setKotwicaInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addKotwica()} placeholder="Dodaj kotwicę…"
+        <input value={kotwicaInput} onChange={e=>setKotwicaInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addKotwica()} placeholder="Kotwica…" aria-label="Nowa kotwica"
           style={{flex:1,minWidth:0,background:"#0f0f0f",border:"1px solid #333",borderRadius:10,padding:"9px 12px",color:"#fff",fontSize:13,outline:"none"}}/>
         <button onClick={addKotwica} style={{background:"#30888a",color:"#fff",border:"none",borderRadius:10,padding:"9px 18px",fontWeight:700,fontSize:13,cursor:"pointer",whiteSpace:"nowrap"}}>Dodaj</button>
       </div>

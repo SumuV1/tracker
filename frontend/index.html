@@ -56,6 +56,34 @@
         input, select, textarea { font-size: 16px !important; }
       }
 
+      /* Cel dotyku na telefonie: co najmniej 44 × 44 px (Apple HIG). Jedna
+         reguła zamiast pilnowania każdego przycisku osobno — wcześniej pasek
+         zakładek miał 33 px, chipy mięśni 23 px, a połowa przycisków 36.
+         Przycisk centruje treść w pionie sam, więc rośnie bez przestawiania
+         tekstu. !important, bo style inline wygrywają ze stylesheetem.
+         Tylko wysokość: globalne min-width nadpisałoby `min-width: auto`
+         elementów flex i chipy w przewijanym rzędzie ściskałyby się poniżej
+         szerokości swojego tekstu. Za wąskie przyciski (‹ ›, ikony) mają
+         minWidth u siebie.
+         data-tap="pad" — drobny znacznik w gęstym wierszu (godzina nawyku,
+         chip mięśnia): wygląd zostaje, a niewidoczne pole ::after daje
+         44 × 44 px wokół środka. Powiększenie samego znacznika rozdęłoby
+         kartę nawyku trzykrotnie.
+         Wyjątek: data-tap="free" — elementy, których rozmiar niesie dane
+         (blok w osi Grafiku = czas trwania, kratka kalendarza miesiąca). */
+      @media (max-width: 640px) {
+        button, select, [role="button"], [role="tab"],
+        input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]) {
+          min-height: 44px !important;
+        }
+        [data-tap="free"] { min-height: 0 !important; min-width: 0 !important; }
+        [data-tap="pad"] { min-height: 0 !important; position: relative; }
+        [data-tap="pad"]::after {
+          content: ""; position: absolute; left: 50%; top: 50%;
+          width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
+        }
+      }
+
       /* ── Reakcja na dotyk ────────────────────────────────────────────
          Kliknięcie ma być odczuwalne: element ugina się pod palcem i wraca.
          Skala zamiast zmiany koloru, bo działa na każdym tle i nie wchodzi

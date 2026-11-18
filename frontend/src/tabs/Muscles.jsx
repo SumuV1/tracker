@@ -162,13 +162,13 @@ function ExercisePanel({muscleId,onClose,sheet=false}){
 // Kafel jednego ćwiczenia z planu — obciążenie trzymamy osobno od serii,
 // bo w oryginale to dwie różne kolumny tabeli.
 // Pole wyboru rysowane samodzielnie: <input type="checkbox"> nie daje się
-// w tym motywie ostylować, a pole dotyku ma mieć 40 px przy kwadracie 24 px —
+// w tym motywie ostylować, a pole dotyku ma mieć 44 px przy kwadracie 24 px —
 // stąd przezroczysty przycisk z ujemnym marginesem, który nie rozpycha karty.
 function DoneBox({done,accent,label,onToggle}){
   return(
     <button role="checkbox" aria-checked={done} aria-label={`${label} — zrobione`}
       title={done?"Odznacz — jednak nierobione":"Odhacz jako zrobione"} onClick={onToggle}
-      style={{flexShrink:0,width:40,height:40,margin:"-9px -8px -9px -10px",padding:0,border:"none",
+      style={{flexShrink:0,width:44,height:44,margin:"-11px -10px -11px -12px",padding:0,border:"none",
         background:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>
       <span style={{width:24,height:24,borderRadius:7,border:`2px solid ${done?accent:"#3a3f52"}`,
         background:done?accent+"2e":"transparent",color:accent,fontSize:14,fontWeight:700,lineHeight:1,
@@ -391,7 +391,7 @@ function PlanDayPanel({plan,dayKey,day,age,hovered,onPickMuscle,isMobile,fill=fa
     const m=MUSCLES[id];
     if(!m)return null;
     return(
-      <button key={id} onClick={()=>onPickMuscle(id)} title={`${m.name} — pokaż ćwiczenia`}
+      <button key={id} onClick={()=>onPickMuscle(id)} title={`${m.name} — pokaż ćwiczenia`} data-tap="pad"
         style={{background:primary?m.color+"33":"transparent",border:`1px solid ${m.color}${primary?"88":"44"}`,
           borderRadius:20,padding:"3px 10px",color:primary?"#f0f0f0":"#9a9a9a",fontSize:11,fontWeight:primary?600:500,cursor:"pointer"}}>
         <span style={{color:m.color,marginRight:5}}>●</span>{m.name}
@@ -419,7 +419,9 @@ function PlanDayPanel({plan,dayKey,day,age,hovered,onPickMuscle,isMobile,fill=fa
         <div style={{fontSize:17,fontWeight:700,color:"#f0f0f0",lineHeight:1.25}}>
           {day.title}
         </div>
-        <div style={{display:"flex",flexWrap:"wrap",gap:6,marginTop:10}}>
+        {/* rowGap 12: chip ma 23 px, a pole dotyku 44 (data-tap="pad") — przy
+            większym odstępie pola sąsiednich rzędów mniej na siebie zachodzą */}
+        <div style={{display:"flex",flexWrap:"wrap",columnGap:6,rowGap:12,marginTop:10}}>
           {day.primary.map(id=>chip(id,true))}
           {day.support.map(id=>chip(id,false))}
         </div>

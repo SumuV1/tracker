@@ -14,6 +14,12 @@ BIND_ADDR="${BIND_ADDR:-127.0.0.1}"
 
 NET=app-net
 
+echo "▶ Testy jednostkowe"
+# Szybka bramka (sekundy): zepsuta kolejka offline czy reguła posiłków nie
+# trafia na produkcję. Pełne testy (API + przeglądarka): scripts/test.sh --full.
+node --test "tests/unit/*.test.mjs" >/dev/null 2>&1 || { node --test "tests/unit/*.test.mjs"; echo "✗ testy nie przeszły — wdrożenie przerwane"; exit 1; }
+echo "  testy OK"
+
 echo "▶ Sieć"
 podman network exists "$NET" || podman network create "$NET"
 

@@ -19,9 +19,9 @@ export function MonthView({habitId,logs,color,toggle,compact=false}){
   return(
     <div>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:8}}>
-        <button onClick={prevM} aria-label="Poprzedni miesiąc" style={{background:"none",border:"none",color:"#aaa",cursor:"pointer",fontSize:18,padding:0,width:36,height:36,margin:"-6px 0"}}>‹</button>
+        <button onClick={prevM} aria-label="Poprzedni miesiąc" style={{background:"none",border:"none",color:"#aaa",cursor:"pointer",fontSize:18,padding:0,width:44,height:44,margin:"-10px -4px"}}>‹</button>
         <span style={{fontSize:compact?11.5:13,fontWeight:600,color:"#ccc"}}>{MONTHS_PL[month]} {year} — {rate}%</span>
-        <button onClick={nextM} aria-label="Następny miesiąc" style={{background:"none",border:"none",color:"#aaa",cursor:"pointer",fontSize:18,padding:0,width:36,height:36,margin:"-6px 0"}}>›</button>
+        <button onClick={nextM} aria-label="Następny miesiąc" style={{background:"none",border:"none",color:"#aaa",cursor:"pointer",fontSize:18,padding:0,width:44,height:44,margin:"-10px -4px"}}>›</button>
       </div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:compact?2:3,marginBottom:4}}>
         {DAY_LABELS.map((l,i)=><div key={i} style={{fontSize:compact?9.5:10,color:INK.muted,textAlign:"center"}}>{l}</div>)}
@@ -33,7 +33,8 @@ export function MonthView({habitId,logs,color,toggle,compact=false}){
           const day=parseInt(d.slice(8));
           const isT=d===today();
           const future=d>today();
-          return <div key={d} {...(future?{}:kb(()=>toggle(habitId,d)))} aria-pressed={!!checked} aria-label={d}
+          // data-tap="free": kratka siatki 7 kolumn, jej wielkość wyznacza szerokość karty
+          return <div key={d} {...(future?{}:kb(()=>toggle(habitId,d)))} data-tap="free" aria-pressed={!!checked} aria-label={d}
             style={{aspectRatio:"1",borderRadius:compact?4:5,background:checked?color:"#2a2a2a",cursor:future?"default":"pointer",opacity:future?0.35:1,display:"flex",alignItems:"center",justifyContent:"center",fontSize:compact?9.5:10,color:checked?"#000":isT?"#fff":INK.muted,fontWeight:isT?700:400,outline:isT?`2px solid ${color}`:"none",outlineOffset:-1,transition:"background 0.15s"}}>{day}</div>;
         })}
       </div>
@@ -52,9 +53,9 @@ export function YearView({habitId,logs,color,compact=false,onYear}){
   return(
     <div>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:10}}>
-        <button onClick={()=>setYear(y=>y-1)} aria-label="Poprzedni rok" style={{background:"none",border:"none",color:"#aaa",cursor:"pointer",fontSize:18,padding:0,width:36,height:36,margin:"-6px 0"}}>‹</button>
+        <button onClick={()=>setYear(y=>y-1)} aria-label="Poprzedni rok" style={{background:"none",border:"none",color:"#aaa",cursor:"pointer",fontSize:18,padding:0,width:44,height:44,margin:"-10px -4px"}}>‹</button>
         <span style={{fontSize:compact?11.5:13,fontWeight:600,color:"#ccc"}}>{year} — {rate}% ({done}/{elapsed})</span>
-        <button onClick={()=>setYear(y=>y+1)} aria-label="Następny rok" style={{background:"none",border:"none",color:"#aaa",cursor:"pointer",fontSize:18,padding:0,width:36,height:36,margin:"-6px 0"}}>›</button>
+        <button onClick={()=>setYear(y=>y+1)} aria-label="Następny rok" style={{background:"none",border:"none",color:"#aaa",cursor:"pointer",fontSize:18,padding:0,width:44,height:44,margin:"-10px -4px"}}>›</button>
       </div>
       <div style={{display:"grid",gridTemplateColumns:`repeat(auto-fit,minmax(${compact?52:100}px,1fr))`,gap:compact?4:6}}>
         {byMonth.map((mDays,mi)=>{
@@ -101,9 +102,9 @@ export function CalYearView({calLogs,tdee,onYear,onPickDay}){
   return(
     <div>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:10}}>
-        <button onClick={()=>setYear(y=>y-1)} aria-label="Poprzedni rok" style={{background:"none",border:"none",color:"#aaa",cursor:"pointer",fontSize:18,padding:0,width:36,height:36,margin:"-6px 0"}}>‹</button>
+        <button onClick={()=>setYear(y=>y-1)} aria-label="Poprzedni rok" style={{background:"none",border:"none",color:"#aaa",cursor:"pointer",fontSize:18,padding:0,width:44,height:44,margin:"-10px -4px"}}>‹</button>
         <span style={{fontSize:13,fontWeight:600,color:"#ccc"}}>Kalorie {year}</span>
-        <button onClick={()=>setYear(y=>y+1)} aria-label="Następny rok" style={{background:"none",border:"none",color:"#aaa",cursor:"pointer",fontSize:18,padding:0,width:36,height:36,margin:"-6px 0"}}>›</button>
+        <button onClick={()=>setYear(y=>y+1)} aria-label="Następny rok" style={{background:"none",border:"none",color:"#aaa",cursor:"pointer",fontSize:18,padding:0,width:44,height:44,margin:"-10px -4px"}}>›</button>
       </div>
       {tdee && (
         <div style={{display:"flex",gap:10,marginBottom:10,flexWrap:"wrap"}}>

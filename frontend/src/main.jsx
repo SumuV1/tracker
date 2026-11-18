@@ -30,6 +30,13 @@ class ErrorBoundary extends React.Component {
   }
 }
 
+// Service worker (public/sw.js): aplikacja otwiera się i pokazuje ostatnie
+// dane bez sieci. Tylko w zbudowanej wersji — w `vite dev` cache pod
+// spodem podsuwałby stare pliki zamiast świeżo zmienionych.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+}
+
 createRoot(document.getElementById("root")).render(
   <ErrorBoundary>
     <App />

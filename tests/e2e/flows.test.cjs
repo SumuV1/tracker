@@ -1,0 +1,127 @@
+// Codzienne przepływy w prawdziwym Chrome na telefonie (390 px, dotyk):
+// odhaczenie nawyku, posiłek w dwóch krokach, ćwiczenie z ciężarem
+// i praca bez sieci. Uruchamia `scripts/test.sh --full` na środowisku
+// z scripts/test-env.sh; Chrome w kontenerze na porcie CHROME_PORT.
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const puppeteer = require("puppeteer-core");
+
+const URL_ = process.env.TEST_URL || "http://127.0.0.1:3199";
+const APP = process.env.TEST_APP_CONTAINER || "sledzik-test-app";
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let browser, page;
+const errors = [];
+
+const clickText = (sel, re) => page.evaluate((sel, src) => {
+  const el = [...document.querySelectorAll(sel)].find(x => new RegExp(src).test(x.textContent.trim()));
+  if (el) el.click(); return !!el;
+}, sel, re.source);
+const text = () => page.evaluate(() => document.body.innerText);
+const go = async path => { await page.goto(URL_ + path, { waitUntil: "networkidle0" }); await sleep(600); };
+const habitCount = async () => +((await text()).match(/(\d+)\/\d+\s*\n?\s*dziś/) || [])[1];
+async function waitFor(fn, ms = 8000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { if (await fn()) return true; await sleep(200); }
+  return false;
+}
+async function openFinance() {
+  await page.evaluate(() => [...document.querySelectorAll("[aria-expanded=false]")].find(x => /Finanse/.test(x.textContent))?.click());
+  await sleep(500);
+}
+
+before(async () => {
+  browser = await puppeteer.connect({ browserURL: `http://127.0.0.1:${process.env.CHROME_PORT || 9233}` });
+  page = await browser.newPage();
+  await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  page.on("pageerror", e => errors.push(e.message));
+  await go("/");
+  await page.type("input[autocomplete=username]", "test");
+  await page.type("input[type=password]", "testtest12");
+  await page.keyboard.press("Enter");
+  assert.ok(await waitFor(async () => /Stabil/.test(await text())), "logowanie");
+});
+after(async () => { await page?.close(); await browser?.disconnect(); });
+
+test("odhaczenie nawyku zostaje po przeładowaniu", async () => {
+  await go("/nawyki");
+  const before = await habitCount();
+  await openFinance();
+  assert.ok(await page.evaluate(() => { const b = document.querySelector("button[aria-label=Odhacz]"); b?.click(); return !!b; }));
+  assert.ok(await waitFor(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith("sledzik:outbox:"))) || "[]").length)) === 0));
+  await page.reload({ waitUntil: "networkidle0" }); await sleep(600);
+  assert.equal(await habitCount(), before + 1);
+});
+
+test("posiłek: najpierw godzina, potem produkty, kilka bez zamykania okna", async () => {
+  await go("/kalorie/licznik");
+  const n = async () => +((await text()).match(/(\d+) produkt/) || [])[1];
+  const before = await n();
+  assert.ok(await clickText("button", /Dodaj posiłek/));
+  await sleep(400);
+  assert.ok(await page.$("[role=dialog] input[type=time]"), "krok 1: godzina");
+  assert.ok(await clickText("[role=dialog] button", /Dalej/));
+  await sleep(500);
+  const s = await page.$("[role=dialog] input[placeholder*='zukaj produktu']");
+  for (const q of ["ryż", "jogurt"]) {
+    await s.click({ clickCount: 3 }); await s.type(q); await sleep(800);
+    assert.ok(await page.evaluate(() => { const r = document.querySelector("[role=dialog] div[aria-pressed]"); r?.click(); return !!r; }), `produkt „${q}”`);
+    await sleep(300);
+    assert.ok(await clickText("[role=dialog] button", /Dodaj do posiłku/));
+    await sleep(900);
+  }
+  assert.match(await text(), /W tym posiłku/);
+  assert.ok(await clickText("[role=dialog] button", /Gotowe/));
+  await sleep(500);
+  assert.equal(await page.$("[role=dialog]"), null, "okno zamknięte");
+  await page.reload({ waitUntil: "networkidle0" }); await sleep(600);
+  assert.equal(await n(), before + 2);
+});
+
+test("ćwiczenie z planu: odhaczenie i ciężar zostają po przeładowaniu", async () => {
+  const openDay = async () => { await go("/miesnie"); await clickText("button", /^✓? ?Tyler Durden/); await sleep(400); await clickText("button", /^PON/); await sleep(600); };
+  await openDay();
+  const cb = await page.$("button[role=checkbox][aria-checked=false]");
+  const label = await cb.evaluate(e => e.getAttribute("aria-label"));
+  await cb.tap(); await sleep(500);
+  const inp = await page.$("input[aria-label*='obciążenie']");
+  await inp.click({ clickCount: 3 }); await inp.type("62,5"); await page.keyboard.press("Enter");
+  await page.evaluate(() => document.activeElement.blur()); await sleep(1200);
+  await openDay();
+  const st = await page.evaluate(l => ({
+    checked: document.querySelector(`button[aria-label="${l}"]`)?.getAttribute("aria-checked"),
+    load: document.querySelector("input[aria-label*='obciążenie']")?.value,
+  }), label);
+  assert.deepEqual(st, { checked: "true", load: "62,5" });
+});
+
+test("bez sieci: aplikacja się otwiera, odhaczenie czeka i dochodzi po powrocie sieci", async () => {
+  await go("/nawyki");
+  assert.ok(await waitFor(() => page.evaluate(() => !!navigator.serviceWorker?.controller)), "service worker przejął stronę");
+  const before = await habitCount();
+  // Prawdziwy brak serwera (także dla service workera) + brak sieci w karcie.
+  execFileSync("podman", ["stop", "-t", "2", APP]);
+  await page.setOfflineMode(true);
+  try {
+    await page.reload({ waitUntil: "domcontentloaded" });
+    assert.ok(await waitFor(async () => Number.isFinite(await habitCount())), "widok z kopii offline");
+    assert.match(await text(), /Brak połączenia/);
+    await openFinance();
+    // Finanse mają jeden nawyk; pierwszy test go odhaczył — tu odznaczamy.
+    assert.ok(await page.evaluate(() => { const b = document.querySelector("button[aria-label=Odznacz]"); b?.click(); return !!b; }));
+    assert.ok(await waitFor(async () => /Zmiany czekające na wysłanie: 1/.test(await text())));
+    await page.reload({ waitUntil: "domcontentloaded" });
+    assert.ok(await waitFor(async () => (await habitCount()) === before - 1), "zmiana zostaje po przeładowaniu bez sieci");
+  } finally {
+    execFileSync("podman", ["start", APP]);
+    for (let i = 0; i < 30; i++) { try { if ((await fetch(URL_)).ok) break; } catch { /* jeszcze wstaje */ } await sleep(500); }
+    await page.setOfflineMode(false);
+  }
+  assert.ok(await waitFor(async () => !/Brak połączenia/.test(await text()), 15000), "baner znika po wysłaniu");
+  await page.reload({ waitUntil: "networkidle0" }); await sleep(600);
+  assert.equal(await habitCount(), before - 1, "serwer ma zmianę zrobioną offline");
+});
+
+test("bez błędów JS w trakcie", () => {
+  assert.deepEqual(errors, []);
+});

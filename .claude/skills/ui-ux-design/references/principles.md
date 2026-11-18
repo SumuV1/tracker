@@ -111,3 +111,17 @@ jeszcze nie ma — przycisk zablokowany i podpisany słowami).
   sztywna szerokość.
 - `input type=number` bez szerokości narzuca ~150 px i rozpycha siatki.
 - `width: 100%` + padding wymaga `box-sizing: border-box`.
+
+## Cele dotyku (telefon)
+
+- Cel ≥ 44 × 44 px. W tym projekcie pilnuje tego globalna reguła
+  `min-height: 44px` w `frontend/index.html` (≤ 640 px) — nowe przyciski
+  dostają ją same; szerokość < 44 (ikony, ‹ ›) ustawiaj u siebie.
+- **Nie dawaj globalnego `min-width`**: nadpisuje `min-width: auto` elementów
+  flex i chipy w przewijanym rzędzie ściskają się poniżej swojego tekstu.
+- Drobny znacznik w gęstym wierszu (godzina, „obowiązkowy”, chip) →
+  `data-tap="pad"`: wygląd zostaje, niewidoczne `::after` daje 44 × 44.
+  Powiększenie samego znacznika rozdyma kartę (lista nawyków urosła 3×).
+- Element, którego rozmiar niesie dane (blok w osi czasu = czas trwania,
+  kratka kalendarza) → `data-tap="free"`; audyt liczy je osobno.
+- Link w środku zdania jest wyjątkiem (WCAG 2.5.8) — audyt go pomija.

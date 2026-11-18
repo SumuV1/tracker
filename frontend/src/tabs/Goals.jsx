@@ -116,7 +116,7 @@ function GoalCard({ goal, cat, stats }) {
     <div style={{ background: "#161616", border: "1px solid #1e1e1e", borderLeft: `3px solid ${cat.color}`, borderRadius: 12,
       padding: "10px 11px", marginBottom: 8 }}>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-        <div {...kb(() => setEditing(true))} title="Kliknij, aby edytować" aria-label={`${goal.name} — edytuj cel`}
+        <div {...kb(() => setEditing(true))} data-tap="pad" title="Kliknij, aby edytować" aria-label={`${goal.name} — edytuj cel`}
           style={{ flex: 1, minWidth: 0, cursor: "pointer" }}>
           <div style={{ fontWeight: 700, fontSize: 14, lineHeight: 1.3, wordBreak: "break-word", color: "#f1f1f1" }}>
             {goal.name} <span aria-hidden="true" style={{ fontSize: 10, color: INK.faint }}>✎</span>

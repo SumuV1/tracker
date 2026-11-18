@@ -61,7 +61,7 @@ function HabitsView(){
                 <IconBtn onClick={()=>setEditNameId(null)} title="Anuluj" size={24} bg="#222" border="#444" color="#aaa">✕</IconBtn>
               </div>
             ):(
-              <div {...kb(()=>{setEditNameId(habit.id);setEditNameVal(habit.name);})} title="Kliknij, aby zmienić nazwę" aria-label={`${habit.name} — zmień nazwę`}
+              <div {...kb(()=>{setEditNameId(habit.id);setEditNameVal(habit.name);})} data-tap="pad" title="Kliknij, aby zmienić nazwę" aria-label={`${habit.name} — zmień nazwę`}
                 style={{fontWeight:600,fontSize:13.5,lineHeight:1.3,wordBreak:"break-word",cursor:"pointer",
                   opacity:checked?0.5:1,textDecoration:checked?"line-through":"none"}}>{habit.name} <span aria-hidden="true" style={{fontSize:10,color:INK.faint,opacity:0.8}}>✎</span></div>
             )}
@@ -72,14 +72,14 @@ function HabitsView(){
                   padding:"1px 6px",maxWidth:"100%",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>🎯 {g.name}</span>
               ))}
               {streak>0&&<span style={{fontSize:11,color:checked?"#888":INK.faint}} title={checked?`${streak} dni z rzędu`:`${streak} dni z rzędu — dziś jeszcze nie`}>🔥 {streak}{!checked&&<span style={{color:INK.faint}}> · dziś jeszcze nie</span>}</span>}
-              <button onClick={()=>setEditTimeId(isEditingTime?null:habit.id)} title="Godzina i długość w planie dnia"
+              <button onClick={()=>setEditTimeId(isEditingTime?null:habit.id)} data-tap="pad" title="Godzina i długość w planie dnia"
                 style={{background:habit.reminderTime?"#222":"none",border:"none",borderRadius:6,
                   padding:habit.reminderTime?"2px 7px":"2px 2px",color:habit.reminderTime?"#aaa":INK.faint,fontSize:11,cursor:"pointer"}}>
                 🕐{habit.reminderTime?` ${habit.reminderTime} · ${fmtDuration(habit.durationMin||30)}`:""}
               </button>
               {/* Jedno tapnięcie przełącza: obowiązkowy (pełny blok w planie
                   dnia) ↔ opcjonalny (blok w paski). */}
-              <button onClick={()=>updateRequired(habit.id,!habit.required)} aria-label={`${habit.required?"Obowiązkowy":"Opcjonalny"} — przełącz`}
+              <button onClick={()=>updateRequired(habit.id,!habit.required)} data-tap="pad" aria-label={`${habit.required?"Obowiązkowy":"Opcjonalny"} — przełącz`}
                 title="Obowiązkowy czy opcjonalny — przełącz"
                 style={{display:"inline-flex",alignItems:"center",gap:5,background:"#1f1f1f",border:"none",borderRadius:6,
                   padding:"2px 7px",color:INK.soft,fontSize:11,cursor:"pointer"}}>
@@ -118,9 +118,11 @@ function HabitsView(){
                     const done=isChecked(habit.id,d);
                     const di=new Date(d+"T00:00:00").getDay();
                     return(
-                      <div key={d} style={{flex:1,minWidth:0,textAlign:"center"}}>
-                        <div {...kb(()=>toggleHabit(habit.id,d))} title={d} aria-label={d} aria-pressed={done}
-                          style={{height:24,borderRadius:5,background:done?cat.color:"#2a2a2a",cursor:"pointer",transition:"background 0.2s"}}/>
+                      // Klikalna jest cała kolumna (pasek + podpis dnia), nie sam
+                      // 24-pikselowy pasek — inaczej cel dotyku był za niski.
+                      <div key={d} {...kb(()=>toggleHabit(habit.id,d))} title={d} aria-label={d} aria-pressed={done}
+                        style={{flex:1,minWidth:0,textAlign:"center",padding:"2px 0",cursor:"pointer"}}>
+                        <div style={{height:24,borderRadius:5,background:done?cat.color:"#2a2a2a",transition:"background 0.2s"}}/>
                         <div style={{fontSize:9,color:INK.muted,marginTop:3}}>{DAY_LABELS[di]}</div>
                       </div>
                     );
@@ -305,7 +307,7 @@ function HabitsView(){
                 </div>
               ):(
                 <>
-                  <div {...kb(()=>startEditAvoid(it))} title="Kliknij, aby zmienić" aria-label={`${it.name} — zmień`}
+                  <div {...kb(()=>startEditAvoid(it))} data-tap="pad" title="Kliknij, aby zmienić" aria-label={`${it.name} — zmień`}
                     style={{fontSize:13,fontWeight:600,color:"#e8e8e8",cursor:"pointer",wordBreak:"break-word",lineHeight:1.35}}>{it.name}</div>
                   {it.note&&(
                     <div onClick={()=>startEditAvoid(it)} aria-hidden="true" style={{fontSize:11,color:INK.soft,marginTop:4,lineHeight:1.5,cursor:"pointer"}}>{it.note}</div>
