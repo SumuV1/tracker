@@ -95,6 +95,44 @@ test("ćwiczenie z planu: odhaczenie i ciężar zostają po przeładowaniu", asy
   assert.deepEqual(st, { checked: "true", load: "62,5" });
 });
 
+// Pole kontrolowane przez Reacta: wartość przez natywny setter + zdarzenie input.
+const setValue = (sel, v) => page.$eval(sel, (el, v) => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v);
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+}, v);
+const dialogText = () => page.evaluate(() => document.querySelector("[role=dialog]")?.innerText || "");
+
+test("edycja zapisanego posiłku: godzina, gramatura, usunięcie, dopisanie", async () => {
+  await go("/kalorie/licznik");
+  // test-env.sh: śniadanie 07:30 (owsianka) + 07:40 (kawa) to jeden posiłek.
+  assert.ok(await page.evaluate(() => { const b = document.querySelector("button[aria-label^='Posiłek o 07:30']"); b?.click(); return !!b; }), "posiłek 07:30 na pasku");
+  await sleep(400);
+  assert.match(await dialogText(), /Kawa z mlekiem/);
+  await setValue("#meal-edit-time", "08:00"); await sleep(200);
+  assert.ok(await clickText("[role=dialog] button", /Zmień (godzinę|mimo to)/));
+  assert.ok(await waitFor(async () => /Posiłek o 08:00/.test(await dialogText())), "nagłówek z nową godziną");
+
+  const kawa = "[role=dialog] input[aria-label='Kawa z mlekiem — gramatura']";
+  await setValue(kawa, "300"); await sleep(200);
+  assert.ok(await page.evaluate(() => { const b = document.querySelector("[role=dialog] button[aria-label='Zapisz gramaturę']"); b?.click(); return !!b; }));
+  assert.ok(await waitFor(async () => /72 kcal/.test(await dialogText())), "kcal przeliczone przez serwer (60 × 300/250)");
+
+  assert.ok(await page.evaluate(() => { const b = document.querySelector("[role=dialog] button[aria-label='Usuń Kawa z mlekiem z posiłku']"); b?.click(); return !!b; }));
+  await sleep(200);
+  assert.ok(await clickText("[role=dialog] button", /^Na pewno\?$/));
+  assert.ok(await waitFor(async () => !/Kawa z mlekiem/.test(await dialogText())), "kawa usunięta");
+
+  assert.ok(await clickText("[role=dialog] button", /Dodaj produkt do tego posiłku/));
+  await sleep(500);
+  const add = await dialogText();
+  assert.match(add, /Posiłek o 08:00/, "dopisywanie od razu z godziną posiłku");
+  assert.match(add, /W tym posiłku[\s\S]*Owsianka/, "lista z dotychczasowym składem");
+  await page.evaluate(() => document.querySelector("[role=dialog] button[aria-label=Zamknij]")?.click());
+  await page.reload({ waitUntil: "networkidle0" }); await sleep(600);
+  assert.ok(await page.$("button[aria-label^='Posiłek o 08:00']"), "po przeładowaniu posiłek jest o 08:00");
+  assert.equal(await page.$("button[aria-label^='Posiłek o 07:30']"), null);
+});
+
 test("bez sieci: aplikacja się otwiera, odhaczenie czeka i dochodzi po powrocie sieci", async () => {
   await go("/nawyki");
   assert.ok(await waitFor(() => page.evaluate(() => !!navigator.serviceWorker?.controller)), "service worker przejął stronę");

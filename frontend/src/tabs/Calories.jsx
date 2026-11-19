@@ -7,6 +7,7 @@ import { NutrientRings, MeasurementChart } from "../components/charts.jsx";
 import { CalYearView } from "../components/calendar.jsx";
 import { useApp } from "../lib/appContext.js";
 import RecipeEditor from "./RecipeEditor.jsx";
+import MealEditor from "./MealEditor.jsx";
 import { FOOD_CATEGORIES } from "../../../shared/foodCategories.mjs";
 import { mealsOf, earlyIds, checkTime, fmtMin, fmtGap, nowHHMM, MEAL_GAP_MIN } from "../lib/mealGap.js";
 
@@ -20,7 +21,12 @@ export default function CaloriesTab(){
   // Edytor przepisu: null = zamknięty, {} = nowy, obiekt dania = edycja.
   const [recipeEd,setRecipeEd]=useState(null);
   // Posiłki dnia z godzinami i wpisy zjedzone za wcześnie (< 3 h po poprzednim).
+  const { updateMealEntries, deleteMealEntries, openAddToMeal } = useApp();
   const meals=mealsOf(todayEntries);
+  // Edytowany posiłek to zbiór id wpisów — po zmianie godziny czy gramatury
+  // wpisy przychodzą z serwera na nowo, a id zostają te same.
+  const [mealEditIds,setMealEditIds]=useState(null);
+  const mealEditEntries=mealEditIds?todayEntries.filter(e=>mealEditIds.includes(e.id)):[];
   const early=earlyIds(meals);
   const timeCheck=checkTime(meals,mealTime);
   const warnTime=timeCheck?.kind==="early"||timeCheck?.kind==="tight";
@@ -394,14 +400,17 @@ export default function CaloriesTab(){
                 {/* Posiłki dnia po godzinach — tu widać odstępy; za wcześnie = czerwony. */}
                 {meals.length>0&&(
                   <div style={{marginBottom:12,paddingBottom:12,borderBottom:"1px solid #1e1e1e"}}>
-                    <div style={{fontSize:11,color:INK.muted,marginBottom:6}}>Posiłki · zalecany odstęp min. 3 h</div>
+                    <div style={{fontSize:11,color:INK.muted,marginBottom:6}}>Posiłki · zalecany odstęp min. 3 h · dotknij, żeby zmienić</div>
                     <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
                       {meals.map(m=>(
-                        <span key={m.start} style={{fontSize:11.5,lineHeight:1.4,padding:"4px 9px",borderRadius:8,maxWidth:"100%",boxSizing:"border-box",overflowWrap:"anywhere",
-                          background:m.early?"#2a1010":"#0d0f16",border:`1px solid ${m.early?"#dc2626":"#262a38"}`,color:m.early?"#fca5a5":"#c9c9c9"}}>
+                        <button key={m.start} type="button" onClick={()=>setMealEditIds(m.entries.map(e=>e.id))}
+                          aria-label={`Posiłek o ${fmtMin(m.start)}, ${Math.round(m.kcal)} kcal${m.early?", za wcześnie":""} — zmień`}
+                          style={{fontSize:11.5,lineHeight:1.4,padding:"4px 9px",borderRadius:8,maxWidth:"100%",boxSizing:"border-box",overflowWrap:"anywhere",textAlign:"left",cursor:"pointer",
+                            background:m.early?"#2a1010":"#0d0f16",border:`1px solid ${m.early?"#dc2626":"#262a38"}`,color:m.early?"#fca5a5":"#c9c9c9"}}>
                           <b style={{fontVariantNumeric:"tabular-nums",color:m.early?"#f87171":"#f0f0f0"}}>{fmtMin(m.start)}</b> · {Math.round(m.kcal)} kcal
                           {m.early&&<> · ⏳ za wcześnie, {fmtGap(m.gap)} po poprzednim</>}
-                        </span>
+                          <span aria-hidden="true" style={{marginLeft:6,color:INK.faint}}>✎</span>
+                        </button>
                       ))}
                     </div>
                     {calDate===today()&&nextMeal<24*60&&(
@@ -471,6 +480,15 @@ export default function CaloriesTab(){
         </div>
       )}
     </div>
+    {mealEditIds&&mealEditEntries.length>0&&(
+      <MealEditor key={mealEditIds.join(",")} entries={mealEditEntries} dayEntries={todayEntries} isMobile={isMobile} error={error} setError={setError}
+        onClose={()=>setMealEditIds(null)}
+        onTime={t=>updateMealEntries(mealEditIds,{eatenAt:t})}
+        onGrams={(id,g)=>updateMealEntries([id],{grams:g})}
+        onDelete={id=>deleteMealEntries([id])}
+        onDeleteAll={()=>{deleteMealEntries(mealEditIds);setMealEditIds(null);}}
+        onAdd={()=>{const t=mealEditEntries.map(e=>e.eatenAt).filter(Boolean).sort()[0]||"";setMealEditIds(null);openAddToMeal(t,mealEditEntries);}}/>
+    )}
     {modal&&(
       <div role="dialog" aria-modal="true" aria-label="Dodaj posiłek" tabIndex={-1}
         style={{position:"fixed",inset:0,background:"rgba(0,0,0,.6)",zIndex:999,display:"flex",alignItems:isMobile?"flex-end":"center",justifyContent:"center",padding:isMobile?0:20}}
