@@ -4,11 +4,11 @@
 // zmianie grafiki albo przypisań.
 //
 // Wymaga Chrome z portem debugowania (getBBox liczy przeglądarka) oraz
-// puppeteer-core i svgpath w katalogu, z którego się uruchamia — nie
+// puppeteer-core, svgpath i @resvg/resvg-js w katalogu, z którego się uruchamia — nie
 // w zależnościach aplikacji:
 //   podman run --rm -d --name chrome --network host docker.io/zenika/alpine-chrome \
 //     --no-sandbox --headless --remote-debugging-port=9233 about:blank
-//   cd $(mktemp -d) && npm i puppeteer-core svgpath@2.6.0 && npm pack react-muscle-highlighter@1.2.0 \
+//   cd $(mktemp -d) && npm i puppeteer-core svgpath@2.6.0 @resvg/resvg-js && npm pack react-muscle-highlighter@1.2.0 \
 //     && mkdir pkg && tar xzf react-muscle-highlighter-1.2.0.tgz -C pkg
 //   node ~/tracker/scripts/gen-body-art.mjs pkg/package ~/tracker/frontend/src/lib/bodyArt.js
 //
@@ -20,11 +20,15 @@
 // Generator przenosi ją do układu męskiego: te same osie, czubek koka na
 // wysokości czubka głowy mężczyzny, stopy na tej samej linii — dzięki temu
 // kadry BODY_VIEW są wspólne, a sylwetka wychodzi o ok. 6 % niższa, mniej
-// więcej tyle, ile wynosi średnia różnica wzrostu.
+// więcej tyle, ile wynosi średnia różnica wzrostu. Jej mięśnie zostawiały
+// w konturze szerokie, nierówne pasy pustki, więc po przypisaniu są
+// dopasowywane do konturu (scripts/body-fit.mjs): wypełniają go z równą
+// szczeliną, jak w sylwetce męskiej.
 import fs from "fs";
 import path from "path";
 import { createRequire } from "module";
 import { pathToFileURL } from "url";
+import { fitMuscles } from "./body-fit.mjs";
 const puppeteer = createRequire(path.join(process.cwd(), "x.js"))("puppeteer-core");
 const [PKG, OUT] = process.argv.slice(2);
 if (!PKG || !OUT) { console.error("Użycie: gen-body-art.mjs <katalog pakietu> <plik wyjściowy>"); process.exit(1); }
@@ -123,7 +127,10 @@ items.forEach((it,i)=>{
   (A.muscles[id]||=[]).push(d);
 });
 if(unassigned.length){console.error("NIEPRZYPISANE:",unassigned);process.exit(1);}
-const missing=Object.keys(art.M.muscles).filter(k=>!art.F.muscles[k]);
+const before=Object.values(art.F.muscles).flat().length;
+art.F.muscles=fitMuscles(art.F);
+console.log("dopasowanie F: kształtów", before, "→", Object.values(art.F.muscles).flat().length);
+const missing=Object.keys(art.M.muscles).filter(k=>!art.F.muscles[k]?.length);
 if(missing.length){console.error("BRAK W SYLWETCE ŻEŃSKIEJ:",missing);process.exit(1);}
 const J=x=>JSON.stringify(x);
 const sexSrc=(name,A)=>`  ${name}: {
@@ -146,7 +153,8 @@ const src=`// ── Grafika sylwetki i mięśni ──────────�
 // krawiecki / przywodziciele, „upper-back" → najszerszy / podgrzebieniowy
 // (z obłym). Układ współrzędnych: 1448 × 1448, przód x 0–724 (oś 364),
 // tył x 724–1448 (oś 1084) — wspólny dla obu sylwetek (żeńska przeniesiona
-// do niego przez generator).
+// do niego przez generator, a jej mięśnie dopasowane do konturu —
+// scripts/body-fit.mjs).
 
 /*! Grafika sylwetki i mięśni: react-muscle-highlighter ${VERSION}
  * https://github.com/soroojshehryar/react-muscle-highlighter
