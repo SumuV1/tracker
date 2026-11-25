@@ -160,6 +160,50 @@ test("bez sieci: aplikacja się otwiera, odhaczenie czeka i dochodzi po powrocie
   assert.equal(await habitCount(), before - 1, "serwer ma zmianę zrobioną offline");
 });
 
+test("BMI z datą: kalendarz liczy procent od limitu z dnia, nowe wyliczenie wstecz i usunięcie", async () => {
+  const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString("sv-SE"); };
+  const pl = s => s.split("-").reverse().join(".");
+  const cell = d => page.$eval(`[title^="${pl(d)}:"]`, el => el.title).catch(() => null);
+  const limitIn = t => +(t?.match(/ z (\d+) kcal/) || [])[1];
+
+  // Seed: wyliczenie sprzed 60 dni i nowsze od 7 dni — dni z obu stron
+  // granicy mają w kalendarzu różne limity.
+  await go("/kalorie/licznik");
+  assert.ok(await waitFor(async () => !!(await cell(iso(-1)))), "kratka wczoraj");
+  const recent = limitIn(await cell(iso(-1))), older = limitIn(await cell(iso(-10)));
+  assert.ok(recent > 0 && older > 0, `limity: ${recent} / ${older}`);
+  assert.notEqual(recent, older, "dzień sprzed nowego wyliczenia ma stary limit");
+
+  await go("/kalorie/profil");
+  const rows = () => page.$$eval("[role=list] [role=listitem]", r => r.length);
+  assert.equal(await rows(), 2);
+  // Nowe wyliczenie od 10 dni wstecz, z inną aktywnością: zmienia limit
+  // dnia sprzed 10 dni, a wczoraj zostaje pod wyliczeniem od 7 dni.
+  await page.$eval("#calc-from", (el, v) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }, iso(-10));
+  assert.ok(await waitFor(async () => /Dni wcześniejsze zostają przy starym limicie/.test(await text())), "podpowiedź pod datą");
+  await page.evaluate(() => { const s = [...document.querySelectorAll("select")].find(x => [...x.options].some(o => o.value === "4")); s.value = "4"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+  assert.ok(await clickText("button", /^Oblicz BMI i zapotrzebowanie$/));
+  assert.ok(await waitFor(async () => (await rows()) === 3), "trzecie wyliczenie na liście");
+
+  await go("/kalorie/licznik");
+  assert.ok(await waitFor(async () => !!(await cell(iso(-10)))));
+  assert.ok(limitIn(await cell(iso(-10))) > older, "dzień sprzed 10 dni pod nowym, wyższym limitem");
+  assert.equal(limitIn(await cell(iso(-1))), recent, "wczoraj bez zmian");
+  assert.equal(limitIn(await cell(iso(-12))), older, "wcześniej bez zmian");
+
+  // Usunięcie przywraca poprzedni limit.
+  await go("/kalorie/profil");
+  const label = `Usuń wyliczenie od ${pl(iso(-10))}`;
+  await page.click(`button[aria-label="${label}"]`); await sleep(200);
+  assert.ok(await clickText("[role=list] button", /^Na pewno\?$/), "potwierdzenie usunięcia");
+  assert.ok(await waitFor(async () => (await rows()) === 2), "usunięte");
+  await go("/kalorie/licznik");
+  assert.ok(await waitFor(async () => limitIn(await cell(iso(-10))) === older), "stary limit wrócił");
+});
+
 test("bez błędów JS w trakcie", () => {
   assert.deepEqual(errors, []);
 });

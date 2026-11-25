@@ -347,3 +347,45 @@ CREATE INDEX IF NOT EXISTS plan_exercise_logs_load_idx
 CREATE INDEX IF NOT EXISTS plan_exercise_logs_name_idx
   ON plan_exercise_logs (user_id, lower(btrim(ex_name)), log_date DESC)
   WHERE max_load IS NOT NULL;
+
+-- Wyliczenia BMI i zapotrzebowania z zakresem dat. Każde wyliczenie
+-- obowiązuje od `valid_from` do dnia przed następnym — limit kaloryczny dnia
+-- w kalendarzu bierze się z wyliczenia, które było wtedy w mocy, a nie
+-- z ostatniego. Wiersz trzyma dane wejściowe; BMI, PPM, CPM i makro liczy
+-- serwer przy odczycie (routes/profile.js), tak jak dotąd dla profilu.
+-- Jedno wyliczenie na dzień: ponowne liczenie z tą samą datą zastępuje je.
+CREATE TABLE IF NOT EXISTS profile_calcs (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id    bigint NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  valid_from date NOT NULL,
+  weight_kg  numeric(5,2) NOT NULL CHECK (weight_kg > 0),
+  height_cm  numeric(5,2) NOT NULL CHECK (height_cm > 0),
+  age_years  int          NOT NULL CHECK (age_years > 0 AND age_years < 130),
+  sex        char(1)      NOT NULL CHECK (sex IN ('M','F')),
+  activity   smallint     NOT NULL DEFAULT 1 CHECK (activity BETWEEN 0 AND 4),
+  neck_cm    numeric(5,2) CHECK (neck_cm  BETWEEN 20 AND 70),
+  waist_cm   numeric(5,2) CHECK (waist_cm BETWEEN 40 AND 200),
+  hips_cm    numeric(5,2) CHECK (hips_cm  BETWEEN 50 AND 200),
+  created_at timestamptz  NOT NULL DEFAULT now(),
+  UNIQUE (user_id, valid_from)
+);
+
+-- Jednorazowe przeniesienie dotychczasowego profilu do wyliczeń. Profil
+-- obowiązywał dla całego kalendarza, więc dostaje datę pierwszego wpisu
+-- posiłku (albo zapisu profilu, jeśli wcześniejsza) — po wdrożeniu kalendarz
+-- wygląda tak samo jak przed nim. Znacznik calcs_migrated_at sprawia, że
+-- ponowne nałożenie schematu (każde wdrożenie) nie przywraca wyliczenia,
+-- które użytkownik potem usunął.
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS calcs_migrated_at timestamptz;
+WITH moved AS (
+  UPDATE profiles SET calcs_migrated_at = now()
+   WHERE calcs_migrated_at IS NULL
+     AND weight_kg IS NOT NULL AND height_cm IS NOT NULL AND age_years IS NOT NULL AND sex IS NOT NULL
+  RETURNING user_id, weight_kg, height_cm, age_years, sex, activity, neck_cm, waist_cm, hips_cm, updated_at
+)
+INSERT INTO profile_calcs (user_id, valid_from, weight_kg, height_cm, age_years, sex, activity, neck_cm, waist_cm, hips_cm)
+SELECT m.user_id,
+       LEAST(m.updated_at::date, COALESCE((SELECT min(day) FROM meal_entries e WHERE e.user_id = m.user_id), m.updated_at::date)),
+       m.weight_kg, m.height_cm, m.age_years, m.sex, m.activity, m.neck_cm, m.waist_cm, m.hips_cm
+  FROM moved m
+ON CONFLICT (user_id, valid_from) DO NOTHING;

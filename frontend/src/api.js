@@ -65,8 +65,12 @@ export const api = {
   deleteGoal: id => request(`/goals/${id}`, { method: "DELETE" }),
   linkHabit: (goalId, habitId, on) => request(`/goals/${goalId}/habits/${habitId}`, { method: on ? "PUT" : "DELETE" }),
 
+  // Profil to ostatnie wyliczenie BMI i zapotrzebowania; `profileCalcs` —
+  // wszystkie, z datą, od której każde obowiązuje (limit dnia w kalendarzu).
   profile: () => request("/profile"),
-  saveProfile: body => request("/profile", { method: "PUT", body }),
+  profileCalcs: () => request("/profile/calcs"),
+  addCalc: body => request("/profile/calcs", { method: "POST", body }),
+  deleteCalc: id => request(`/profile/calcs/${id}`, { method: "DELETE" }),
 
   foods: params => request(`/foods?${qs(params)}`),
   foodCategories: () => request("/foods/categories"),

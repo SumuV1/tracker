@@ -8,6 +8,8 @@ import { CalYearView } from "../components/calendar.jsx";
 import { useApp } from "../lib/appContext.js";
 import RecipeEditor from "./RecipeEditor.jsx";
 import MealEditor from "./MealEditor.jsx";
+import { CalcFromField, CalcHistory } from "./CalcHistory.jsx";
+import { previewFrom } from "../lib/calcRanges.js";
 import { FOOD_CATEGORIES } from "../../../shared/foodCategories.mjs";
 import { mealsOf, earlyIds, checkTime, fmtMin, fmtGap, nowHHMM, MEAL_GAP_MIN } from "../lib/mealGap.js";
 
@@ -17,7 +19,7 @@ import { mealsOf, earlyIds, checkTime, fmtMin, fmtGap, nowHHMM, MEAL_GAP_MIN } f
 const FIELD={width:"100%",boxSizing:"border-box",minWidth:0,background:"#0a0a0a",border:"1px solid #333",borderRadius:8,padding:"9px 12px",color:"#fff",fontSize:14,outline:"none"};
 
 export default function CaloriesTab(){
-  const { mealStep, setMealStep, mealAdded, mealTime, setMealTime, editMealTime, setEditMealTime, foodCats, addFood, addMeasurement, bf, bfCol, bmiInfo, bmiTab, bmiVal, calDate, calcAll, chartMetric, closeCustomForm, closeModal, customForm, dailyTotals, dayGroups, dayLoading, deleteCatalogFood, deleteMeasurement, editFoodId, editGramsId, dishes, editGramsVal, ensureYear, error, filtered, foodTab, foodsTruncated, importOff, offCat, setOffCat, grams, gramsNum, isMobile, isWide, measForm, measurements, modal, n1, offInfo, offLoading, offQuery, offResults, openGroups, profile, removeEntry, saveCustomFood, saveGrams, search, searchOff, selCat, selFood, serverProfile, setBmiTab, setCalDate, setChartMetric, setCustomForm, setEditGramsId, setEditGramsVal, setError, setGrams, setMeasForm, setFoodTab, setModal, setOffInfo, setOffQuery, setOffResults, setOpenGroups, setProfile, setSearch, setSelCat, setSelFood, setShowCustomForm, setShowMeasForm, showCustomForm, showMeasForm, startEditFood, tdee, todayEntries, totToday }=useApp();
+  const { calcs, calcFrom, setCalcFrom, deleteCalc, calcFor, profileToForm, mealStep, setMealStep, mealAdded, mealTime, setMealTime, editMealTime, setEditMealTime, foodCats, addFood, addMeasurement, bf, bfCol, bmiInfo, bmiTab, bmiVal, calDate, calcAll, chartMetric, closeCustomForm, closeModal, customForm, dailyTotals, dayGroups, dayLoading, deleteCatalogFood, deleteMeasurement, editFoodId, editGramsId, dishes, editGramsVal, ensureYear, error, filtered, foodTab, foodsTruncated, importOff, offCat, setOffCat, grams, gramsNum, isMobile, isWide, measForm, measurements, modal, n1, offInfo, offLoading, offQuery, offResults, openGroups, profile, removeEntry, saveCustomFood, saveGrams, search, searchOff, selCat, selFood, serverProfile, setBmiTab, setCalDate, setChartMetric, setCustomForm, setEditGramsId, setEditGramsVal, setError, setGrams, setMeasForm, setFoodTab, setModal, setOffInfo, setOffQuery, setOffResults, setOpenGroups, setProfile, setSearch, setSelCat, setSelFood, setShowCustomForm, setShowMeasForm, showCustomForm, showMeasForm, startEditFood, tdee, todayEntries, totToday }=useApp();
   // Edytor przepisu: null = zamknięty, {} = nowy, obiekt dania = edycja.
   const [recipeEd,setRecipeEd]=useState(null);
   // Posiłki dnia z godzinami i wpisy zjedzone za wcześnie (< 3 h po poprzednim).
@@ -200,10 +202,18 @@ export default function CaloriesTab(){
                 {ACTIVITY.map((a,i)=><option key={i} value={i}>{a.option} — ×{String(a.factor).replace(".",",")}</option>)}
               </select>
             </div>
-            <button onClick={calcAll} style={{width:"100%",padding:"12px",borderRadius:10,border:"none",background:"linear-gradient(135deg,#667eea,#764ba2)",color:"#fff",fontWeight:700,fontSize:15,cursor:"pointer"}}>Oblicz BMI i zapotrzebowanie</button>
+            <CalcFromField calcs={calcs} value={calcFrom} onChange={setCalcFrom} field={FIELD}/>
+            <button onClick={calcAll} disabled={!calcFrom} style={{width:"100%",padding:"12px",borderRadius:10,border:"none",background:"linear-gradient(135deg,#667eea,#764ba2)",color:"#fff",fontWeight:700,fontSize:15,cursor:"pointer"}}>
+              {previewFrom(calcs,calcFrom)?.replaces?"Przelicz to wyliczenie":"Oblicz BMI i zapotrzebowanie"}
+            </button>
           </div>
           {bmiVal&&bmiInfo&&(
             <div style={{minWidth:0}}>
+            {serverProfile.validFrom&&(
+              <div style={{fontSize:12,color:"#aaa",marginBottom:10,background:"#161616",border:"1px solid #1e1e1e",borderRadius:10,padding:"8px 12px"}}>
+                Ostatnie wyliczenie — obowiązuje od <b style={{color:"#ddd"}}>{plDate(serverProfile.validFrom)}</b>
+              </div>
+            )}
             <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:12}}>
               <div style={{background:"#161616",border:"1px solid #1e1e1e",borderRadius:14,padding:20,textAlign:"center"}}>
                 <div style={{fontSize:12,color:"#888",marginBottom:6}}>Twoje BMI</div>
@@ -277,12 +287,15 @@ export default function CaloriesTab(){
             {serverProfile?.bmr&&<FormulaPanel profile={serverProfile}/>}
             </div>
           )}
+          <CalcHistory calcs={calcs} isMobile={isMobile} onDelete={deleteCalc}
+            onEdit={c=>{setProfile(profileToForm(c));setCalcFrom(c.validFrom);
+              requestAnimationFrame(()=>document.getElementById("calc-from")?.scrollIntoView({block:"center",behavior:"smooth"}));}}/>
           <div style={{gridColumn:"1/-1",background:"#161616",border:"1px solid #1e1e1e",borderRadius:14,padding:isMobile?14:20}}>
             <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",marginBottom:12}}>
               <div>
                 <div style={{fontSize:14,fontWeight:700,color:"#ccc"}}>Historia pomiarów</div>
                 <div style={{fontSize:11,color:INK.soft,marginTop:2}}>
-                  Każde kliknięcie „Oblicz" zapisuje pomiar z dzisiaj. Metoda US Navy ma błąd ±3–4 p.p. — liczy się przebieg, nie pojedynczy odczyt.
+                  Każde „Oblicz" zapisuje też pomiar z dnia, od którego obowiązuje wyliczenie. Metoda US Navy ma błąd ±3–4 p.p. — liczy się przebieg, nie pojedynczy odczyt.
                 </div>
               </div>
               <div style={{display:"flex",gap:3,background:"#0f0f0f",borderRadius:8,padding:3,flexShrink:0}}>
@@ -364,7 +377,13 @@ export default function CaloriesTab(){
               pierwszy ekran licznika ma pokazywać przycisk dodawania, nie 500 px pierścieni. */}
           <div style={{background:"#161616",border:"1px solid #1e1e1e",borderRadius:14,padding:16,order:isWide?0:2,minWidth:0}}>
             <div style={{fontWeight:700,fontSize:14,marginBottom:14,color:"#ccc"}}>Postęp dnia</div>
-            <NutrientRings totals={totToday} targets={serverProfile?.targets}/>
+            <NutrientRings totals={totToday} targets={calcFor(calDate)?.targets}/>
+            {calcs.length>0&&!calcFor(calDate)&&(
+              <div style={{fontSize:11.5,color:INK.soft,lineHeight:1.5,marginTop:12,textAlign:"center"}}>
+                Ten dzień jest sprzed pierwszego wyliczenia, więc nie ma limitu.
+                Policz BMI z wcześniejszą datą w „BMI &amp; Profil”, żeby go objąć.
+              </div>
+            )}
           </div>
 
           {/* środkowa kolumna — produkty dnia */}
@@ -475,7 +494,7 @@ export default function CaloriesTab(){
           {/* prawa kolumna — historia */}
           <div style={{background:"#161616",border:"1px solid #1e1e1e",borderRadius:14,padding:16,order:isWide?0:3,minWidth:0}}>
             <div style={{fontWeight:700,fontSize:14,marginBottom:12,color:"#ccc"}}>📅 Historia kalorii</div>
-            <CalYearView calLogs={dailyTotals} tdee={tdee} onYear={ensureYear} onPickDay={d=>{if(d<=today())setCalDate(d);}}/>
+            <CalYearView calLogs={dailyTotals} limitFor={d=>calcFor(d)?.tdee??null} onYear={ensureYear} onPickDay={d=>{if(d<=today())setCalDate(d);}}/>
           </div>
         </div>
       )}

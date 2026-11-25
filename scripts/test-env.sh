@@ -69,7 +69,10 @@ seed() {
   req POST habits '{"name":"Czytanie","category":"Rozwój osobisty","reminderTime":"21:00","durationMin":60,"required":false}'
   req POST habits '{"name":"Telefon do rodziców","category":"Relacje","required":false}'
   req POST habits '{"name":"Budżet","category":"Finanse osobiste"}'
-  req PUT profile '{"weightKg":84.5,"heightCm":181,"ageYears":34,"sex":"M","activity":2,"waistCm":88,"neckCm":39,"hipsCm":98}'
+  # Dwa wyliczenia: starsze sprzed dwóch miesięcy (inny limit) i aktualne
+  # od tygodnia — kalendarz liczy procent każdego dnia od swojego limitu.
+  req POST profile/calcs "{\"validFrom\":\"$(date -d '-60 days' +%F)\",\"weightKg\":87.7,\"heightCm\":181,\"ageYears\":34,\"sex\":\"M\",\"activity\":1,\"waistCm\":90.4,\"neckCm\":39}"
+  req POST profile/calcs "{\"validFrom\":\"$(date -d '-7 days' +%F)\",\"weightKg\":84.5,\"heightCm\":181,\"ageYears\":34,\"sex\":\"M\",\"activity\":2,\"waistCm\":88,\"neckCm\":39,\"hipsCm\":98}"
   for w in 8 7 6 5 4 3 2 1 0; do
     req POST measurements "{\"day\":\"$(date -d "-$((w*7)) days" +%F)\",\"weightKg\":$(node -p "84.5+$w*0.4"),\"waistCm\":$(node -p "(88+$w*0.3).toFixed(1)"),\"neckCm\":39,\"hipsCm\":98}"
   done

@@ -86,3 +86,43 @@ test("posiłek z godziną: zapis, zmiana godziny, pusta zmiana to 400", async ()
   assert.equal((await b("PATCH", `/meals/${m.data.id}`, { eatenAt: "10:00" })).status, 404, "cudzy wpis");
   assert.equal((await a("DELETE", `/meals/${m.data.id}`)).status, 200);
 });
+
+test("wyliczenia BMI z datą: zakresy, zastąpienie tej samej daty, przyszłość to 400, cudze 404", async () => {
+  const shift = n => { const d = new Date(DAY + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const base = { heightCm: 170, ageYears: 40, sex: "F", activity: 1 };
+  const old = (await b("GET", "/profile/calcs")).data;
+  for (const c of old) await b("DELETE", `/profile/calcs/${c.id}`);
+
+  // Liczenie wstecz: miesiąc temu, potem nowsze od 10 dni wstecz.
+  const first = await b("POST", "/profile/calcs", { ...base, weightKg: 70, validFrom: shift(-30) });
+  assert.equal(first.status, 201);
+  assert.equal(first.data.calc.validFrom, shift(-30));
+  assert.ok(first.data.calc.tdee > 0 && first.data.calc.bmi > 0);
+  const second = await b("POST", "/profile/calcs", { ...base, weightKg: 66, validFrom: shift(-10) });
+  assert.deepEqual(second.data.calcs.map(c => c.validFrom), [shift(-30), shift(-10)], "od najstarszego");
+
+  // Ta sama data zastępuje wyliczenie zamiast dopisywać drugie.
+  const again = await b("POST", "/profile/calcs", { ...base, weightKg: 65, validFrom: shift(-10) });
+  assert.equal(again.status, 201);
+  assert.equal(again.data.calcs.length, 2);
+  assert.equal(again.data.calcs[1].weightKg, 65);
+
+  // Profil to ostatnie wyliczenie; pomiar trafia na dzień, od którego obowiązuje.
+  const prof = (await b("GET", "/profile")).data;
+  assert.equal(prof.validFrom, shift(-10));
+  assert.equal(prof.weightKg, 65);
+  const ms = (await b("GET", "/measurements")).data;
+  assert.equal(Number(ms.find(m => m.day === shift(-10))?.weightKg), 65);
+
+  assert.equal((await b("POST", "/profile/calcs", { ...base, weightKg: 65, validFrom: shift(3) })).status, 400, "data z przyszłości");
+  assert.equal((await b("POST", "/profile/calcs", { ...base, weightKg: 65, validFrom: "2026-02-30" })).status, 400, "zła data");
+
+  const id = again.data.calcs[1].id;
+  assert.equal((await a("DELETE", `/profile/calcs/${id}`)).status, 404, "cudze wyliczenie");
+  const del = await b("DELETE", `/profile/calcs/${id}`);
+  assert.equal(del.status, 200);
+  assert.deepEqual(del.data.calcs.map(c => c.validFrom), [shift(-30)]);
+  assert.equal((await b("GET", "/profile")).data.validFrom, shift(-30), "po usunięciu obowiązuje wcześniejsze");
+  await b("DELETE", `/profile/calcs/${first.data.calc.id}`);
+  assert.equal((await b("GET", "/profile")).data.tdee, null, "bez wyliczeń nie ma limitu");
+});

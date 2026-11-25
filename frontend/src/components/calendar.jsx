@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { INK, DAY_LABELS, MONTHS_PL, today, getDaysInMonth, getDaysInYear, kb, OVER } from "../lib/ui.js";
+import { INK, DAY_LABELS, MONTHS_PL, today, getDaysInMonth, getDaysInYear, kb, OVER, plDate } from "../lib/ui.js";
+import { dayLevel, NO_LIMIT } from "../lib/calcRanges.js";
 
 // `compact` = widok wchodzi do wąskiego kafla kategorii, a nie na całą
 // szerokość zakładki: mniejsze odstępy, mniejsze podpisy, ten sam układ.
@@ -79,25 +80,36 @@ export function YearView({habitId,logs,color,compact=false,onYear}){
   );
 }
 
-export function CalYearView({calLogs,tdee,onYear,onPickDay}){
+// `limitFor(dzień)` daje limit kcal z wyliczenia, które obowiązywało tego
+// dnia (null przed pierwszym) — procent każdej kratki liczy się od niego,
+// a nie od dzisiejszego limitu. Bez żadnego wyliczenia kalendarz pokazuje
+// samą intensywność względem najbardziej kalorycznego dnia.
+const LEVEL_COLOR={lt50:"#1e3a2a",lt85:"#22c55e",lt100:"#4ade80",
+  // Te same dwa kolory, co nadwyżka w pierścieniach postępu — bursztyn
+  // zaraz po przekroczeniu celu, czerwień przy dużym przekroczeniu.
+  lt120:OVER.from,over:OVER.to};
+const LEGEND=[["lt50","<50%"],["lt85","50–85%"],["lt100","85–100%"],["lt120","100–120%"],["over",">120%"]];
+
+export function CalYearView({calLogs,limitFor,onYear,onPickDay}){
   const [year,setYearRaw]=useState(new Date().getFullYear());
   const setYear=f=>setYearRaw(y=>{const n=f(y);onYear?.(n);return n;});
   const byMonth=Array.from({length:12},(_,mi)=>getDaysInMonth(year,mi));
   const maxCal=Math.max(1,...Object.values(calLogs).map(v=>v||0));
-  const getColor=cal=>{
-    if(!cal)return"#1e1e1e";
-    if(tdee){
-      const pct=cal/tdee;
-      if(pct<=0.5)return"#1e3a2a";
-      if(pct<=0.85)return"#22c55e";
-      if(pct<=1.0)return"#4ade80";
-      // Te same dwa kolory, co nadwyżka w pierścieniach postępu — bursztyn
-      // zaraz po przekroczeniu celu, czerwień przy dużym przekroczeniu.
-      if(pct<=1.2)return OVER.from;
-      return OVER.to;
-    }
+  const anyLimit=byMonth.some(m=>m.some(d=>limitFor?.(d)));
+  const level=d=>dayLevel(calLogs[d]||0,limitFor?.(d));
+  const noLimitDays=anyLimit&&byMonth.some(m=>m.some(d=>level(d).key==="nolimit"));
+  const getColor=d=>{
+    const cal=calLogs[d]||0,lv=level(d);
+    if(lv.key==="empty")return"#1e1e1e";
+    if(lv.key!=="nolimit")return LEVEL_COLOR[lv.key];
+    if(anyLimit)return NO_LIMIT;
     const intensity=Math.min(1,cal/maxCal);
     return`rgb(20,${Math.round(70+intensity*130)},50)`;
+  };
+  const title=d=>{
+    const cal=calLogs[d]||0,lim=limitFor?.(d);
+    if(!cal||!lim)return`${plDate(d)}: ${Math.round(cal)} kcal${cal&&anyLimit?" (bez limitu)":""}`;
+    return`${plDate(d)}: ${Math.round(cal)} z ${lim} kcal (${Math.round(cal/lim*100)}%)`;
   };
   return(
     <div>
@@ -106,9 +118,9 @@ export function CalYearView({calLogs,tdee,onYear,onPickDay}){
         <span style={{fontSize:13,fontWeight:600,color:"#ccc"}}>Kalorie {year}</span>
         <button onClick={()=>setYear(y=>y+1)} aria-label="Następny rok" style={{background:"none",border:"none",color:"#aaa",cursor:"pointer",fontSize:18,padding:0,width:44,height:44,margin:"-10px -4px"}}>›</button>
       </div>
-      {tdee && (
+      {anyLimit && (
         <div style={{display:"flex",gap:10,marginBottom:10,flexWrap:"wrap"}}>
-          {[["#1e3a2a","<50%"],["#22c55e","50–85%"],["#4ade80","85–100%"],[OVER.from,"100–120%"],[OVER.to,">120%"]].map(([c,l])=>(
+          {[...LEGEND.map(([k,l])=>[LEVEL_COLOR[k],l]),...(noLimitDays?[[NO_LIMIT,"bez limitu"]]:[])].map(([c,l])=>(
             <div key={l} style={{display:"flex",alignItems:"center",gap:4,fontSize:10,color:"#888"}}>
               <div style={{width:10,height:10,borderRadius:2,background:c}}/>{l}
             </div>
@@ -123,8 +135,8 @@ export function CalYearView({calLogs,tdee,onYear,onPickDay}){
               <div style={{fontSize:10,color:INK.muted,marginBottom:3,textAlign:"center"}}>{MONTHS_PL[mi]}</div>
               <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:2}}>
                 {Array(new Date(year,mi,1).getDay()).fill(null).map((_,i)=><div key={`b${i}`}/>)}
-                {mDays.map(d=><div key={d} title={`${d}: ${calLogs[d]||0} kcal`} onClick={()=>onPickDay?.(d)}
-                  style={{aspectRatio:"1",borderRadius:2,background:getColor(calLogs[d]||0),cursor:onPickDay&&d<=today()?"pointer":"default"}}/>)}
+                {mDays.map(d=><div key={d} title={title(d)} onClick={()=>onPickDay?.(d)}
+                  style={{aspectRatio:"1",borderRadius:2,background:getColor(d),cursor:onPickDay&&d<=today()?"pointer":"default"}}/>)}
               </div>
               <div style={{fontSize:9,color:INK.muted,marginTop:3,textAlign:"center"}}>{mCal>0?`${mCal} kcal`:""}</div>
             </div>
