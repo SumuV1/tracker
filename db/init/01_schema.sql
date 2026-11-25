@@ -389,3 +389,35 @@ SELECT m.user_id,
        m.weight_kg, m.height_cm, m.age_years, m.sex, m.activity, m.neck_cm, m.waist_cm, m.hips_cm
   FROM moved m
 ON CONFLICT (user_id, valid_from) DO NOTHING;
+
+-- Administrator instancji: jedyne konto, które może poprawiać i kasować
+-- produkty wspólne (pobrane z Open Food Facts). Pozostali zapisują własną
+-- wersję produktu (foods.copied_from). Gdy żadnego administratora jeszcze
+-- nie ma, zostaje nim najstarsze konto — przy wdrożeniu na istniejącą
+-- instancję to jej właściciel. Kolejnych nadaje create-user.sh --admin.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin boolean NOT NULL DEFAULT false;
+UPDATE users SET is_admin = true
+ WHERE id = (SELECT min(id) FROM users)
+   AND NOT EXISTS (SELECT 1 FROM users WHERE is_admin);
+
+-- Własna wersja produktu wspólnego: prywatna kopia (source 'custom'), która
+-- zasłania oryginał w katalogu właściciela kopii. Oryginał zostaje dla innych.
+ALTER TABLE foods ADD COLUMN IF NOT EXISTS copied_from bigint REFERENCES foods(id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS foods_user_copy_key ON foods (user_id, copied_from) WHERE copied_from IS NOT NULL;
+
+-- Oznaczenie „gotowe danie” na produkcie wspólnym należy do konta, które je
+-- ustawiło — inaczej jedno konto zmieniałoby listę dań wszystkim. Na własnych
+-- produktach i przepisach zostaje kolumna foods.is_dish.
+CREATE TABLE IF NOT EXISTS food_dish_flags (
+  user_id bigint NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  food_id bigint NOT NULL REFERENCES foods(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, food_id)
+);
+-- Przeniesienie dotychczasowych globalnych oznaczeń: dostaje je każde
+-- istniejące konto (do tej pory widziały je wszystkie), a wiersz wspólny
+-- traci flagę — więc ponowne nałożenie schematu nic już nie przenosi.
+INSERT INTO food_dish_flags (user_id, food_id)
+SELECT u.id, f.id FROM foods f CROSS JOIN users u
+ WHERE f.user_id IS NULL AND f.is_dish
+ON CONFLICT DO NOTHING;
+UPDATE foods SET is_dish = false WHERE user_id IS NULL AND is_dish;

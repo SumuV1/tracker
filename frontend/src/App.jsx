@@ -684,13 +684,16 @@ export default function App() {
     setCustomForm({name:"",cat:"",cal:"",p:"",c:"",f:"",fb:"",s:""});
     setShowCustomForm(false);setEditFoodId(null);
   };
-  // Edycja obejmuje też produkty z bazy wbudowanej — ich wartości są tylko
-  // do odczytu, ale oznaczenie „gotowe danie" da się zmienić tylko tutaj.
+  // Edycja obejmuje też produkty wspólne. Wartości wbudowanych są tylko do
+  // odczytu dla wszystkich, a tych z Open Food Facts — dla każdego poza
+  // administratorem; oznaczenie „gotowe danie" (własne dla konta) i własną
+  // wersję produktu da się ustawić tylko tutaj.
   const startEditFood=food=>{
     setEditFoodId(food.id);
     setCustomForm({name:food.name,cat:FOOD_CATEGORIES.includes(food.category)?food.category:"",cal:String(food.kcal),p:String(food.proteinG),
       c:String(food.carbsG),f:String(food.fatG),fb:String(food.fiberG),s:String(food.saltG),
-      builtin:food.source==="builtin",dish:!!food.isDish,dish0:!!food.isDish});
+      source:food.source,ro:food.source==="builtin"||(food.source==="off"&&!user?.isAdmin),
+      dish:!!food.isDish,dish0:!!food.isDish});
     setShowCustomForm(true);
   };
   // Produkt świeżo dodany do katalogu: przejście do katalogu z nim
@@ -700,9 +703,9 @@ export default function App() {
     setSelCat("Wszystkie");setSearch(row.name);setSelFood(row);setFoodTab("local");
   };
   const saveCustomFood=()=>run(async()=>{
-    const {name,cat,cal,p,c,f,fb,s,builtin,dish,dish0}=customForm;
+    const {name,cat,cal,p,c,f,fb,s,ro,dish,dish0}=customForm;
     const dishChanged=!!editFoodId&&dish!==dish0;
-    if(editFoodId&&builtin){
+    if(editFoodId&&ro){
       if(dishChanged){
         await api.setDish(editFoodId,dish);
         await Promise.all([reloadDishes(),reloadFoods(foodQuery())]);
@@ -740,6 +743,14 @@ export default function App() {
     const row=await api.offImport(selFood.offCode,offCat||undefined);
     showInCatalog(row);
     await api.foodCategories().then(setFoodCats);
+  });
+  // Własna wersja produktu wspólnego: kopia z tymi samymi wartościami, od
+  // razu otwarta do poprawienia. W katalogu tego konta zastępuje oryginał.
+  const copyFood=()=>run(async()=>{
+    const id=editFoodId,row=await api.copyFood(id);
+    if(selFood?.id===id)setSelFood(row);
+    await Promise.all([reloadFoods(foodQuery()),reloadDishes()]);
+    startEditFood(row);
   });
   const deleteCatalogFood=id=>run(async()=>{
     await api.deleteFood(id);
@@ -825,7 +836,7 @@ export default function App() {
   if(!user)return <LoginScreen notice={loginNotice} onLogged={u=>{setLoginNotice("");setUser(u);setLoading(true);}}/>;
   if(loading)return splash("Ładowanie…");
 
-  const ctx={ calcs, calcFrom, setCalcFrom, deleteCalc, calcFor, updateMealEntries, deleteMealEntries, openAddToMeal, goals, goalCat, setGoalCat, goalsByHabit, addGoal, patchGoal, deleteGoal, linkHabit, addHabitToGoal, habView, setHabView, stabView, setStabView, addAvoid, addCheckin, addFood, addHabit, addKotwica, addMeasurement, authChecked, avoidItems, avoidName, avoidNote, bf, bfCol, bmiInfo, bmiTab, bmiVal, calDate, calcAll, chartMetric, checkins, ciIntensity, ciNote, ciSaved, ciState, closeCustomForm, closeModal, currentState, customForm, dailyTotals, dayEntries, dayGroups, dayLoading, days7, delKotwica, deleteRecipe, deleteAvoid, deleteCheckin, deleteCatalogFood, deleteHabit, deleteMeasurement, deletePlan, deletePrinciple, editAvoidId, editAvoidNote, editAvoidVal, editFoodId, editGramsId, editGramsVal, editMealTime, setEditMealTime, mealTime, setMealTime, mealStep, setMealStep, mealAdded, editNameId, editNameVal, editPrinciple, dishes, editTimeId, ensureYear, error, exEntry, exHistory, exLast, expandedHabit, filtered, foodCats, foodTab, foods, foodsTruncated, importOff, offCat, setOffCat, getStreak, getView, getWeeklyRate, grams, gramsNum, habCat, setHabCat, habitLogs, habits, habitsByCat, isChecked, isMobile, isNarrow, isWide, isXWide, kotwicaEmoji, kotwicaInput, kotwice, lastCheckin, loadedYears, loading, loginNotice, logout, logsToMap, mainTab, measForm, measurements, modal, n1, newCat, newName, newTime, newDuration, setNewDuration, newRequired, setNewRequired, updateRequired, offInfo, offLoading, offQuery, offResults, openGroups, philOpen, philRule, plans, principleForm, principleOffset, principles, profile, profileToForm, progressView, reloadCheckins, reloadDay, reloadFoods, reloadLogs, reloadTotals, openExHistory, reloadUses, removeEntry, run, saveAvoid, saveCustomFood, saveEx, savePlan, saveRecipe, saveGrams, savePrinciple, saving, savingRef, search, searchOff, seedPrinciples, selCat, selFood, serverProfile, setAuthChecked, setAvoidItems, setAvoidName, setAvoidNote, setBmiTab, setCalDate, setChartMetric, setCheckins, setCiIntensity, setCiNote, setCiSaved, setCiState, setCustomForm, setDailyTotals, setDayEntries, setDayLoading, setEditAvoidId, setEditAvoidNote, setEditAvoidVal, setEditFoodId, setEditGramsId, setEditGramsVal, setEditNameId, setEditNameVal, setEditTimeId, setError, setFoodTab, setExpandedHabit, setFoodCats, setFoods, setGrams, setHabitLogs, setHabits, setKotwicaEmoji, setKotwicaInput, setKotwice, setLoading, setLoginNotice, setMainTab, setMeasForm, setMeasurements, setModal, setNewCat, setNewName, setNewTime, setOffInfo, setOffLoading, setOffQuery, setOffResults, setOpenGroups, setPhilOpen, setPhilRule, setPrincipleForm, setPrincipleOffset, setPrinciples, setProfile, setProgressView, setSaving, setSearch, setSelCat, setSelFood, setServerProfile, setShowAllTech, setShowAvoidForm, setShowCustomForm, setShowForm, setShowMeasForm, setShowPrinciples, setTechExpanded, setTechUses, setUser, setView, showAllTech, showAvoidForm, showCustomForm, showForm, showMeasForm, showPrinciples, sortedHabits, splash, startEditAvoid, startEditFood, tdee, techExpanded, techUses, todayCheckins, todayEntries, todayStr, toggleDish, toggleHabit, totToday, updateName, updateTime, useTechnique, user, year, yearSpan };
+  const ctx={ copyFood, calcs, calcFrom, setCalcFrom, deleteCalc, calcFor, updateMealEntries, deleteMealEntries, openAddToMeal, goals, goalCat, setGoalCat, goalsByHabit, addGoal, patchGoal, deleteGoal, linkHabit, addHabitToGoal, habView, setHabView, stabView, setStabView, addAvoid, addCheckin, addFood, addHabit, addKotwica, addMeasurement, authChecked, avoidItems, avoidName, avoidNote, bf, bfCol, bmiInfo, bmiTab, bmiVal, calDate, calcAll, chartMetric, checkins, ciIntensity, ciNote, ciSaved, ciState, closeCustomForm, closeModal, currentState, customForm, dailyTotals, dayEntries, dayGroups, dayLoading, days7, delKotwica, deleteRecipe, deleteAvoid, deleteCheckin, deleteCatalogFood, deleteHabit, deleteMeasurement, deletePlan, deletePrinciple, editAvoidId, editAvoidNote, editAvoidVal, editFoodId, editGramsId, editGramsVal, editMealTime, setEditMealTime, mealTime, setMealTime, mealStep, setMealStep, mealAdded, editNameId, editNameVal, editPrinciple, dishes, editTimeId, ensureYear, error, exEntry, exHistory, exLast, expandedHabit, filtered, foodCats, foodTab, foods, foodsTruncated, importOff, offCat, setOffCat, getStreak, getView, getWeeklyRate, grams, gramsNum, habCat, setHabCat, habitLogs, habits, habitsByCat, isChecked, isMobile, isNarrow, isWide, isXWide, kotwicaEmoji, kotwicaInput, kotwice, lastCheckin, loadedYears, loading, loginNotice, logout, logsToMap, mainTab, measForm, measurements, modal, n1, newCat, newName, newTime, newDuration, setNewDuration, newRequired, setNewRequired, updateRequired, offInfo, offLoading, offQuery, offResults, openGroups, philOpen, philRule, plans, principleForm, principleOffset, principles, profile, profileToForm, progressView, reloadCheckins, reloadDay, reloadFoods, reloadLogs, reloadTotals, openExHistory, reloadUses, removeEntry, run, saveAvoid, saveCustomFood, saveEx, savePlan, saveRecipe, saveGrams, savePrinciple, saving, savingRef, search, searchOff, seedPrinciples, selCat, selFood, serverProfile, setAuthChecked, setAvoidItems, setAvoidName, setAvoidNote, setBmiTab, setCalDate, setChartMetric, setCheckins, setCiIntensity, setCiNote, setCiSaved, setCiState, setCustomForm, setDailyTotals, setDayEntries, setDayLoading, setEditAvoidId, setEditAvoidNote, setEditAvoidVal, setEditFoodId, setEditGramsId, setEditGramsVal, setEditNameId, setEditNameVal, setEditTimeId, setError, setFoodTab, setExpandedHabit, setFoodCats, setFoods, setGrams, setHabitLogs, setHabits, setKotwicaEmoji, setKotwicaInput, setKotwice, setLoading, setLoginNotice, setMainTab, setMeasForm, setMeasurements, setModal, setNewCat, setNewName, setNewTime, setOffInfo, setOffLoading, setOffQuery, setOffResults, setOpenGroups, setPhilOpen, setPhilRule, setPrincipleForm, setPrincipleOffset, setPrinciples, setProfile, setProgressView, setSaving, setSearch, setSelCat, setSelFood, setServerProfile, setShowAllTech, setShowAvoidForm, setShowCustomForm, setShowForm, setShowMeasForm, setShowPrinciples, setTechExpanded, setTechUses, setUser, setView, showAllTech, showAvoidForm, showCustomForm, showForm, showMeasForm, showPrinciples, sortedHabits, splash, startEditAvoid, startEditFood, tdee, techExpanded, techUses, todayCheckins, todayEntries, todayStr, toggleDish, toggleHabit, totToday, updateName, updateTime, useTechnique, user, year, yearSpan };
   // Ten sam przycisk ustawień stoi po lewej (telefon) albo po prawej (komputer).
   const gearBtn=(<button onClick={()=>setShowSettings(v=>!v)} aria-expanded={showSettings} aria-label="Ustawienia" title="Ustawienia"
       style={{background:showSettings?"#2a2a2a":"#1a1a1a",border:"1px solid #2a2a2a",borderRadius:10,minWidth:44,minHeight:isMobile?44:36,

@@ -19,7 +19,7 @@ import { mealsOf, earlyIds, checkTime, fmtMin, fmtGap, nowHHMM, MEAL_GAP_MIN } f
 const FIELD={width:"100%",boxSizing:"border-box",minWidth:0,background:"#0a0a0a",border:"1px solid #333",borderRadius:8,padding:"9px 12px",color:"#fff",fontSize:14,outline:"none"};
 
 export default function CaloriesTab(){
-  const { calcs, calcFrom, setCalcFrom, deleteCalc, calcFor, profileToForm, mealStep, setMealStep, mealAdded, mealTime, setMealTime, editMealTime, setEditMealTime, foodCats, addFood, addMeasurement, bf, bfCol, bmiInfo, bmiTab, bmiVal, calDate, calcAll, chartMetric, closeCustomForm, closeModal, customForm, dailyTotals, dayGroups, dayLoading, deleteCatalogFood, deleteMeasurement, editFoodId, editGramsId, dishes, editGramsVal, ensureYear, error, filtered, foodTab, foodsTruncated, importOff, offCat, setOffCat, grams, gramsNum, isMobile, isWide, measForm, measurements, modal, n1, offInfo, offLoading, offQuery, offResults, openGroups, profile, removeEntry, saveCustomFood, saveGrams, search, searchOff, selCat, selFood, serverProfile, setBmiTab, setCalDate, setChartMetric, setCustomForm, setEditGramsId, setEditGramsVal, setError, setGrams, setMeasForm, setFoodTab, setModal, setOffInfo, setOffQuery, setOffResults, setOpenGroups, setProfile, setSearch, setSelCat, setSelFood, setShowCustomForm, setShowMeasForm, showCustomForm, showMeasForm, startEditFood, tdee, todayEntries, totToday }=useApp();
+  const { copyFood, calcs, calcFrom, setCalcFrom, deleteCalc, calcFor, profileToForm, mealStep, setMealStep, mealAdded, mealTime, setMealTime, editMealTime, setEditMealTime, foodCats, addFood, addMeasurement, bf, bfCol, bmiInfo, bmiTab, bmiVal, calDate, calcAll, chartMetric, closeCustomForm, closeModal, customForm, dailyTotals, dayGroups, dayLoading, deleteCatalogFood, deleteMeasurement, editFoodId, editGramsId, dishes, editGramsVal, ensureYear, error, filtered, foodTab, foodsTruncated, importOff, offCat, setOffCat, grams, gramsNum, isMobile, isWide, measForm, measurements, modal, n1, offInfo, offLoading, offQuery, offResults, openGroups, profile, removeEntry, saveCustomFood, saveGrams, search, searchOff, selCat, selFood, serverProfile, setBmiTab, setCalDate, setChartMetric, setCustomForm, setEditGramsId, setEditGramsVal, setError, setGrams, setMeasForm, setFoodTab, setModal, setOffInfo, setOffQuery, setOffResults, setOpenGroups, setProfile, setSearch, setSelCat, setSelFood, setShowCustomForm, setShowMeasForm, showCustomForm, showMeasForm, startEditFood, tdee, todayEntries, totToday }=useApp();
   // Edytor przepisu: null = zamknięty, {} = nowy, obiekt dania = edycja.
   const [recipeEd,setRecipeEd]=useState(null);
   // Posiłki dnia z godzinami i wpisy zjedzone za wcześnie (< 3 h po poprzednim).
@@ -36,16 +36,22 @@ export default function CaloriesTab(){
   // godziny mówi „ten sam posiłek" — czerwień zostaje, jeśli on sam wypadł za wcześnie.
   const mealWarn=warnTime||(timeCheck?.kind==="same"&&timeCheck.meal.early);
   // Samo „," albo „." przechodzi przez filtr pola, ale liczbą nie jest.
-  // Produkt z bazy wbudowanej: wartości tylko do odczytu, zapis zmienia
-  // wyłącznie oznaczenie „gotowe danie".
-  const ro=!!(editFoodId&&customForm.builtin);
+  // Produkt wspólny bez prawa edycji (wbudowany; z OFF dla zwykłego konta):
+  // wartości tylko do odczytu, zapis zmienia wyłącznie oznaczenie „gotowe
+  // danie", a poprawić wartości można we własnej wersji.
+  const ro=!!(editFoodId&&customForm.ro);
+  const sharedEdit=!!(editFoodId&&!ro&&customForm.source==="off");
   const customOk=ro||customForm.name.trim()!==""&&customForm.cat!==""&&customForm.cal!==""&&Number.isFinite(parseDecimal(customForm.cal));
   // Formularz produktu: nowy (zakładka „Nowy") albo edycja pozycji katalogu.
   const productForm=(
     <div style={{background:"#0a0a0a",borderRadius:12,padding:14,marginBottom:12,border:"1px solid #2a2a2a"}}>
-      <div style={{fontSize:13,fontWeight:700,color:"#c084fc",marginBottom:2}}>{ro?"Produkt z bazy (na 100g)":editFoodId?"Edycja produktu (na 100g)":"Nowy produkt (na 100g)"}</div>
-      <div style={{fontSize:11,color:INK.soft,marginBottom:10}}>
-        {ro?"Wartości z bazy wbudowanej są wspólne dla wszystkich i nie da się ich zmienić — tylko oznaczenie gotowego dania."
+      <div style={{fontSize:13,fontWeight:700,color:"#c084fc",marginBottom:2}}>{ro?"Produkt wspólny (na 100g)":editFoodId?"Edycja produktu (na 100g)":"Nowy produkt (na 100g)"}</div>
+      <div style={{fontSize:11,color:INK.soft,marginBottom:10,lineHeight:1.5}}>
+        {ro?<>{customForm.source==="builtin"?"Wartości z bazy wbudowanej są wspólne i tylko do odczytu."
+              :"Produkt z Open Food Facts jest wspólny dla wszystkich kont — poprawia go administrator."}
+            {" "}Inne wartości ustawisz we własnej wersji: zastąpi ten produkt w Twoim katalogu, inni dalej widzą oryginał.</>
+          :sharedEdit
+          ?"Produkt wspólny — zmiana obejmie wszystkie konta. Wpisy już dodane do dziennika zostają z wartościami z chwili dodania."
           :editFoodId
           ?"Zmiana dotyczy katalogu. Wpisy już dodane do dziennika zostają z wartościami z chwili dodania."
           :"Wymagane są nazwa, kategoria i kalorie. Puste pole składnika liczy się jako zero."}
@@ -93,9 +99,16 @@ export default function CaloriesTab(){
         </button>
         <button onClick={closeCustomForm} style={{background:"#222",border:"1px solid #444",borderRadius:8,color:"#aaa",padding:"9px 16px",fontSize:13,cursor:"pointer"}}>Anuluj</button>
       </div>
+      {ro&&(
+        <button type="button" onClick={copyFood}
+          style={{width:"100%",minHeight:44,marginTop:10,borderRadius:8,cursor:"pointer",fontWeight:700,fontSize:13,
+            background:"#1c2030",border:"1px solid #2f3550",color:"#8fa6e8"}}>
+          📋 Zapisz jako mój produkt
+        </button>
+      )}
       {editFoodId&&!ro&&(
         <div style={{marginTop:10}}>
-          <DeleteTextBtn onDelete={()=>deleteCatalogFood(editFoodId)} label="Usuń produkt z katalogu"/>
+          <DeleteTextBtn onDelete={()=>deleteCatalogFood(editFoodId)} label={sharedEdit?"Usuń produkt wspólny (u wszystkich)":"Usuń produkt z katalogu"}/>
         </div>
       )}
     </div>

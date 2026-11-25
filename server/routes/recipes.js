@@ -1,6 +1,7 @@
 import express from "express";
 import { query, withTransaction } from "../db.js";
 import { wrap, reqId, reqText, optText, reqNumber, optNumber, BadRequest } from "../http.js";
+import { VISIBLE, NOT_SHADOWED, IS_DISH } from "../foodAccess.js";
 
 // Przepisy. Gotowe danie jest w katalogu zwykłym wierszem `foods` ze źródłem
 // 'recipe' — dzięki temu dziennik, wyszukiwarka i edycja gramatury działają
@@ -10,8 +11,8 @@ export const recipeRoutes = express.Router();
 
 const MAX_ITEMS = 30;
 
-const SELECT_DISH = `
-  SELECT id, source, name, category, is_dish AS "isDish",
+const SELECT_DISH = u => `
+  SELECT id, source, name, category, ${IS_DISH(u)} AS "isDish",
          recipe_yield_g::float8 AS "yieldG", kcal,
          protein_g AS "proteinG", carbs_g AS "carbsG",
          fat_g AS "fatG", fiber_g AS "fiberG", salt_g AS "saltG"
@@ -99,9 +100,9 @@ async function withItems(rows, userId) {
 // katalogu oznaczone jako gotowe danie (bez składu).
 recipeRoutes.get("/", wrap(async (req, res) => {
   const { rows } = await query(
-    `${SELECT_DISH}
-      WHERE (user_id IS NULL OR user_id = $1)
-        AND (is_dish OR source = 'recipe')
+    `${SELECT_DISH("$1")}
+      WHERE ${VISIBLE("$1")} AND ${NOT_SHADOWED("$1")}
+        AND (${IS_DISH("$1")} OR source = 'recipe')
       ORDER BY (source = 'recipe') DESC, name`,
     [req.user.id]
   );
@@ -132,7 +133,7 @@ recipeRoutes.post("/", wrap(async (req, res) => {
     await saveItems(q, rows[0].id, items);
     return rows[0].id;
   });
-  const { rows } = await query(`${SELECT_DISH} WHERE id = $1`, [row]);
+  const { rows } = await query(`${SELECT_DISH("$2")} WHERE id = $1`, [row, req.user.id]);
   res.status(201).json((await withItems(rows, req.user.id))[0]);
 }));
 
@@ -153,7 +154,7 @@ recipeRoutes.put("/:id", wrap(async (req, res) => {
     return true;
   });
   if (!ok) return res.status(404).json({ error: "Nie ma takiego przepisu." });
-  const { rows } = await query(`${SELECT_DISH} WHERE id = $1`, [id]);
+  const { rows } = await query(`${SELECT_DISH("$2")} WHERE id = $1`, [id, req.user.id]);
   res.json((await withItems(rows, req.user.id))[0]);
 }));
 
@@ -170,17 +171,19 @@ recipeRoutes.delete("/:id", wrap(async (req, res) => {
 }));
 
 // ── Oznaczanie gotowych dań ───────────────────────────────────────────────
-// Dotyczy każdej widocznej pozycji katalogu, także wspólnej: aplikacja jest
-// jednoosobowa, więc flaga jest globalna. Przy wielu kontach trzeba by ją
-// przenieść do tabeli wiążącej użytkownika z produktem.
+// Dotyczy każdej widocznej pozycji katalogu poza przepisami (te są daniami
+// z definicji). Na produkcie wspólnym oznaczenie należy do konta
+// (food_dish_flags), na własnym siedzi w wierszu produktu.
 recipeRoutes.patch("/dish/:id", wrap(async (req, res) => {
   if (typeof req.body?.isDish !== "boolean") throw new BadRequest('Pole "isDish" musi być true albo false.');
+  const id = reqId(req.params.id), isDish = req.body.isDish;
   const { rows } = await query(
-    `UPDATE foods SET is_dish = $3
-      WHERE id = $1 AND (user_id IS NULL OR user_id = $2) AND source <> 'recipe'
-      RETURNING id, is_dish AS "isDish"`,
-    [reqId(req.params.id), req.user.id, req.body.isDish]
+    `SELECT user_id IS NULL AS shared FROM foods WHERE id = $1 AND ${VISIBLE("$2")} AND source <> 'recipe'`,
+    [id, req.user.id]
   );
   if (!rows.length) return res.status(404).json({ error: "Nie ma takiego produktu." });
-  res.json(rows[0]);
+  if (!rows[0].shared) await query("UPDATE foods SET is_dish = $2 WHERE id = $1", [id, isDish]);
+  else if (isDish) await query("INSERT INTO food_dish_flags (user_id, food_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [req.user.id, id]);
+  else await query("DELETE FROM food_dish_flags WHERE user_id = $1 AND food_id = $2", [req.user.id, id]);
+  res.json({ id, isDish });
 }));

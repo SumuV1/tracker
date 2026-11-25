@@ -204,6 +204,30 @@ test("BMI z datą: kalendarz liczy procent od limitu z dnia, nowe wyliczenie wst
   assert.ok(await waitFor(async () => limitIn(await cell(iso(-10))) === older), "stary limit wrócił");
 });
 
+test("produkt wbudowany: tylko do odczytu, własna wersja do poprawienia i usunięcia", async () => {
+  await go("/kalorie/licznik");
+  assert.ok(await clickText("button", /Dodaj posiłek/)); await sleep(400);
+  assert.ok(await clickText("[role=dialog] button", /Dalej/)); await sleep(500);
+  const s = await page.$("[role=dialog] input[placeholder*='zukaj produktu']");
+  await s.type("ryż"); await sleep(900);
+  // Pierwszy wiersz z plakietką BAZA → ✎.
+  assert.ok(await page.evaluate(() => {
+    const row = [...document.querySelectorAll("[role=dialog] div[aria-pressed]")].find(r => /BAZA/.test(r.textContent));
+    const b = row?.parentElement?.querySelector("button[title='Edytuj produkt']") || row?.querySelector("button[title='Edytuj produkt']");
+    b?.click(); return !!b;
+  }), "✎ przy produkcie z bazy");
+  await sleep(400);
+  const nameDisabled = () => page.$eval("[role=dialog] input[aria-label=Nazwa]", el => el.disabled);
+  assert.equal(await nameDisabled(), true, "wartości wbudowanego tylko do odczytu");
+  assert.ok(await clickText("[role=dialog] button", /Zapisz jako mój produkt/));
+  assert.ok(await waitFor(async () => !(await nameDisabled())), "własna wersja otwarta do edycji");
+  assert.match(await text(), /Edycja produktu/);
+  assert.ok(await clickText("[role=dialog] button", /Usuń produkt z katalogu$/)); await sleep(200);
+  assert.ok(await clickText("[role=dialog] button", /^Na pewno\? Dotknij ponownie$/));
+  assert.ok(await waitFor(async () => !/Edycja produktu/.test(await text())), "kopia usunięta");
+  await page.keyboard.press("Escape"); await sleep(300);
+});
+
 test("bez błędów JS w trakcie", () => {
   assert.deepEqual(errors, []);
 });

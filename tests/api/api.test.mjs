@@ -126,3 +126,44 @@ test("wyliczenia BMI z datą: zakresy, zastąpienie tej samej daty, przyszłoś�
   await b("DELETE", `/profile/calcs/${first.data.calc.id}`);
   assert.equal((await b("GET", "/profile")).data.tdee, null, "bez wyliczeń nie ma limitu");
 });
+
+test("produkty wspólne: poprawia admin, zwykłe konto zapisuje własną wersję, danie per konto", async () => {
+  const find = async (who, q) => (await who("GET", `/foods?q=${encodeURIComponent(q)}`)).data.items;
+  const [off] = await find(a, "OFF-test");
+  assert.equal(off?.source, "off", "test-env.sh wgrywa produkt z OFF");
+  const [builtin] = (await a("GET", "/foods?limit=500")).data.items.filter(f => f.source === "builtin");
+
+  // Admin (test) poprawia wspólny — widzą to wszyscy; zwykłe konto dostaje 403.
+  assert.equal((await a("PATCH", `/foods/${off.id}`, { kcal: 62 })).status, 200);
+  assert.equal((await find(b, "OFF-test"))[0].kcal, 62);
+  assert.equal((await b("PATCH", `/foods/${off.id}`, { kcal: 999 })).status, 403);
+  assert.equal((await b("DELETE", `/foods/${off.id}`)).status, 403);
+  assert.equal((await a("PATCH", `/foods/${builtin.id}`, { kcal: 1 })).status, 403, "wbudowanych nie zmienia nikt");
+
+  // Własna wersja: prywatna kopia zasłania oryginał tylko u siebie.
+  const copy = await b("POST", `/foods/${off.id}/copy`);
+  assert.equal(copy.status, 201);
+  assert.equal(copy.data.source, "custom");
+  assert.equal(copy.data.copiedFrom, off.id);
+  assert.equal((await b("POST", `/foods/${off.id}/copy`)).data.id, copy.data.id, "druga kopia to ta sama");
+  assert.equal((await b("PATCH", `/foods/${copy.data.id}`, { kcal: 70 })).status, 200);
+  assert.deepEqual((await find(b, "OFF-test")).map(f => [f.id, f.kcal]), [[copy.data.id, 70]]);
+  assert.deepEqual((await find(a, "OFF-test")).map(f => [f.id, f.kcal]), [[off.id, 62]]);
+  assert.equal((await a("PATCH", `/foods/${copy.data.id}`, { kcal: 1 })).status, 404, "cudza kopia niewidoczna nawet dla admina");
+
+  // „Gotowe danie” na wspólnym produkcie należy do konta.
+  assert.equal((await b("PATCH", `/recipes/dish/${builtin.id}`, { isDish: true })).status, 200);
+  assert.ok((await b("GET", "/recipes")).data.some(d => d.id === builtin.id));
+  assert.ok(!(await a("GET", "/recipes")).data.some(d => d.id === builtin.id));
+  await b("PATCH", `/recipes/dish/${builtin.id}`, { isDish: false });
+
+  // Po usunięciu kopii oryginał wraca do katalogu.
+  assert.equal((await b("DELETE", `/foods/${copy.data.id}`)).status, 200);
+  assert.deepEqual((await find(b, "OFF-test")).map(f => f.id), [off.id]);
+  await a("PATCH", `/foods/${off.id}`, { kcal: 61 });
+});
+
+test("rola administratora jest w danych sesji", async () => {
+  assert.equal((await a("GET", "/auth/me")).data.user.isAdmin, true);
+  assert.equal((await b("GET", "/auth/me")).data.user.isAdmin, false);
+});

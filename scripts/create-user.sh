@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Zakłada konto. Rejestracja w aplikacji jest zamknięta — to jedyna droga.
+# --admin: konto administratora — może poprawiać i usuwać produkty wspólne
+# (z Open Food Facts); zwykłe konto zapisuje ich własną wersję.
 #
 # Hasło hashujemy scryptem z wbudowanego modułu crypto Node'a: żadnej dodatkowej
 # zależności, a scrypt jest odporny na ataki sprzętowe (parametr N wymusza pamięć).
@@ -8,9 +10,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a; source .env; set +a
 
-LOGIN="${1:-}"
+LOGIN="" ADMIN=false
+for a in "$@"; do
+  case "$a" in
+    --admin) ADMIN=true ;;
+    -*) echo "Nieznana opcja: $a" >&2; exit 1 ;;
+    *) LOGIN="$a" ;;
+  esac
+done
 if [[ -z "$LOGIN" ]]; then
-  echo "Użycie: $0 <login>" >&2
+  echo "Użycie: $0 <login> [--admin]" >&2
   exit 1
 fi
 
@@ -34,13 +43,12 @@ process.stdout.write(`scrypt$${N}$${r}$${p}$${salt.toString("base64")}$${hash.to
 ')
 
 podman exec -i postgres psql -v ON_ERROR_STOP=1 -q -U "$DB_USER" -d "$DB_NAME" \
-  -v login="$LOGIN" -v hash="$HASH" <<'SQL'
-INSERT INTO users (login, password_hash) VALUES (:'login', :'hash');
+  -v login="$LOGIN" -v hash="$HASH" -v admin="$ADMIN" <<'SQL'
+INSERT INTO users (login, password_hash, is_admin) VALUES (:'login', :'hash', :'admin');
 SQL
 
 UID_NEW=$(podman exec -i postgres psql -tAq -U "$DB_USER" -d "$DB_NAME" -v login="$LOGIN" <<'SQL'
 SELECT id FROM users WHERE lower(login) = lower(:'login');
 SQL
 )
-echo "✅ Konto '$LOGIN' utworzone (id: $UID_NEW)"
-echo "   Przeniesienie dotychczasowych danych: ./scripts/migrate-kv.sh $LOGIN"
+echo "✅ Konto '$LOGIN' utworzone (id: $UID_NEW)$([[ $ADMIN == true ]] && echo ", administrator")"

@@ -197,13 +197,15 @@ offRoutes.post("/import", wrap(async (req, res) => {
   if (!/^\d+$/.test(code)) throw new BadRequest("Kod kreskowy może zawierać wyłącznie cyfry.");
   const category = optCategory(req.body?.category);
 
+  // Produkt już jest w katalogu (wspólnym): kategorię przy ponownym imporcie
+  // zmienia tylko administrator — reszta kont dostaje produkt, jaki jest.
   const existing = await query(
-    `UPDATE foods SET category = COALESCE($2, category)
+    `UPDATE foods SET category = CASE WHEN $3 THEN COALESCE($2, category) ELSE category END
       WHERE source = 'off' AND off_barcode = $1
       RETURNING id, source, name, category, kcal,
                 protein_g AS "proteinG", carbs_g AS "carbsG",
                 fat_g AS "fatG", fiber_g AS "fiberG", salt_g AS "saltG"`,
-    [code, category]
+    [code, category, !!req.user.isAdmin]
   );
   if (existing.rows.length) return res.json({ ...existing.rows[0], cached: true });
 

@@ -92,7 +92,7 @@ export async function requireAuth(req, res, next) {
     const token = readCookie(req, COOKIE);
     if (!token) return res.status(401).json({ error: "unauthorized" });
     const { rows } = await query(
-      `SELECT u.id, u.login, u.start_tab AS "startTab"
+      `SELECT u.id, u.login, u.start_tab AS "startTab", u.is_admin AS "isAdmin"
          FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.token = $1 AND s.expires_at > now()`,
       [hashToken(token)]
@@ -123,7 +123,7 @@ authRoutes.post("/login", async (req, res, next) => {
     }
 
     const { rows } = await query(
-      `SELECT id, login, password_hash, start_tab AS "startTab" FROM users WHERE lower(login) = lower($1)`,
+      `SELECT id, login, password_hash, start_tab AS "startTab", is_admin AS "isAdmin" FROM users WHERE lower(login) = lower($1)`,
       [login]
     );
     const user = rows[0];
@@ -143,7 +143,7 @@ authRoutes.post("/login", async (req, res, next) => {
     );
     await clearAttempts(ip);
     setSessionCookie(res, token, maxAgeMs);
-    res.json({ user: { id: user.id, login: user.login, startTab: user.startTab } });
+    res.json({ user: { id: user.id, login: user.login, startTab: user.startTab, isAdmin: user.isAdmin } });
   } catch (e) {
     next(e);
   }

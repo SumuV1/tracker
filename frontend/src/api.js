@@ -77,6 +77,8 @@ export const api = {
   addFood: body => request("/foods", { method: "POST", body }),
   patchFood: (id, body) => request(`/foods/${id}`, { method: "PATCH", body }),
   deleteFood: id => request(`/foods/${id}`, { method: "DELETE" }),
+  // Własna wersja produktu wspólnego — zastępuje go w katalogu tego konta.
+  copyFood: id => request(`/foods/${id}/copy`, { method: "POST" }),
 
   // Dania: własne przepisy (ze składem) i pozycje katalogu oznaczone jako
   // gotowe danie. Wartości odżywcze przepisu liczy serwer ze składników.

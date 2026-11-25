@@ -43,6 +43,14 @@ up() {
     [ "$(podman logs "$P-db" 2>&1 | grep -c 'ready to accept connections')" -ge 2 ] && break; sleep 1
   done
   user test; user test2
+  # test — administrator (poprawia produkty wspólne), test2 — zwykłe konto.
+  # Jeden produkt „z Open Food Facts” bez sieci, do testów katalogu.
+  psql_ <<'SQL'
+UPDATE users SET is_admin = true WHERE login = 'test';
+INSERT INTO foods (source, off_barcode, name, category, kcal, protein_g, carbs_g, fat_g, fiber_g, salt_g, fetched_at)
+VALUES ('off', '5900000000017', 'Jogurt naturalny OFF-test', '🥛 Nabiał', 61, 4.3, 4.7, 2.5, 0, 0.1, now())
+ON CONFLICT DO NOTHING;
+SQL
   echo "▶ aplikacja"
   podman run -d --name "$P-app" --network "$P" -e DATABASE_URL=postgres://tracker:test@db:5432/tracker \
     -p "127.0.0.1:$PORT:3000" tracker-app:test >/dev/null
