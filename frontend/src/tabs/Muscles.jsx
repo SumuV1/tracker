@@ -3,7 +3,7 @@ import { MOBILE, useMedia, INK, MONO, plDate, useFitHeight } from "../lib/ui.js"
 import { WEEKDAYS, todayKey, maxHeartRate } from "../plans.js";
 import { MUSCLES } from "../lib/muscles.js";
 import { exercisesFor, findExercise } from "../lib/exerciseDb.js";
-import { BODY_VIEW, BODY_OUTLINE, BODY_PARTS, BODY_HAIR, MUSCLE_PATHS } from "../lib/bodyArt.js";
+import { BODY_VIEW, BODY_ART } from "../lib/bodyArt.js";
 import { useApp } from "../lib/appContext.js";
 import { DeleteBtn } from "../components/buttons.jsx";
 import { TabIntro } from "../components/TabIntro.jsx";
@@ -15,21 +15,25 @@ import PlanEditor, { downloadPlan, EXAMPLE, ACC } from "./PlanEditor.jsx";
 // ══════════════════════════════════════════════════════════════════
 // Kształty sylwetki i mięśni: lib/bodyArt.js (generowany z grafiki MIT —
 // licencja i sposób przypisania kształtów do mięśni są w nagłówku pliku).
+// Sylwetka męska albo żeńska według płci z kalkulatora BMI; obie mają ten
+// sam zestaw mięśni i te same kadry.
 // Kadry: obie sylwetki obok siebie albo jedna — na wąskich ekranach dwie
 // naraz są za małe, żeby trafić w mięsień palcem.
 
 // `fill`: na szerokim ekranie sylwetka wypełnia ramkę o wysokości dopasowanej
 // do okna (proporcje zostają — viewBox wpisuje się w środek).
-function BodySVG({selected,hovered,onHover,onClick,viewBox=BODY_VIEW.both,plan=null,fill=false}){
+function BodySVG({selected,hovered,onHover,onClick,viewBox=BODY_VIEW.both,plan=null,fill=false,sex="M"}){
+  const art=BODY_ART[sex]||BODY_ART.M;
   return(
-    <svg viewBox={viewBox} style={{display:"block",width:"100%",height:fill?"100%":"auto"}} role="group" aria-label="Mapa mięśni">
+    <svg viewBox={viewBox} style={{display:"block",width:"100%",height:fill?"100%":"auto"}} role="group"
+      aria-label={`Mapa mięśni — sylwetka ${art===BODY_ART.F?"kobieca":"męska"}`}>
       <rect x="0" y="0" width="1448" height="1448" fill="#121215"/>
       {/* Sylwetka pod mięśniami: wypełniony kontur, a na nim części ciała,
           które nie są mięśniami ze słownika (głowa, dłonie, stopy, stawy). */}
-      {BODY_OUTLINE.map((d,i)=><path key={"o"+i} d={d} fill="#1b1b21" stroke="#2e2e38" strokeWidth={2}/>)}
-      {BODY_PARTS.map((d,i)=><path key={"p"+i} d={d} fill="#24242c" stroke="#0e0e10" strokeWidth={1.5}/>)}
-      {BODY_HAIR.map((d,i)=><path key={"h"+i} d={d} fill="#18181d" stroke="#0e0e10" strokeWidth={1.5}/>)}
-      {Object.entries(MUSCLE_PATHS).map(([id,dArr])=>{
+      {art.outline.map((d,i)=><path key={"o"+i} d={d} fill="#1b1b21" stroke="#2e2e38" strokeWidth={2}/>)}
+      {art.parts.map((d,i)=><path key={"p"+i} d={d} fill="#24242c" stroke="#0e0e10" strokeWidth={1.5}/>)}
+      {art.hair.map((d,i)=><path key={"h"+i} d={d} fill="#18181d" stroke="#0e0e10" strokeWidth={1.5}/>)}
+      {Object.entries(art.muscles).map(([id,dArr])=>{
         const m=MUSCLES[id];
         const isHov=hovered===id, isSel=selected===id;
         // Rola w wybranym dniu planu: główna partia, mięsień wspomagający
@@ -508,7 +512,7 @@ function PlanDayPanel({plan,dayKey,day,age,hovered,onPickMuscle,isMobile,fill=fa
   );
 }
 
-export function MuscleMap({profile}){
+export function MuscleMap({profile,sex="M"}){
   const isMobile=useMedia(MOBILE);
   const [hovered,setHovered]=useState(null);
   const [selected,setSelected]=useState(null);
@@ -742,7 +746,7 @@ export function MuscleMap({profile}){
       </div>
     )
   );
-  const body=<BodySVG viewBox={viewBox} plan={planHl} selected={selected} hovered={hovered} onHover={setHovered} onClick={id=>setSelected(p=>p===id?null:id)} fill={wide}/>;
+  const body=<BodySVG sex={sex} viewBox={viewBox} plan={planHl} selected={selected} hovered={hovered} onHover={setHovered} onClick={id=>setSelected(p=>p===id?null:id)} fill={wide}/>;
   const detail=(
     <div style={{...(wide?{minHeight:0,flex:1}:{flex:"1 1 260px",minHeight:isMobile?0:460}),minWidth:0,background:"#13161f",border:`1px solid ${selected?MUSCLES[selected]?.color+"55":day?(MUSCLES[day.primary[0]]?.color||"#5DCAA5")+"44":"#1e2130"}`,borderRadius:14,position:"relative",overflow:"hidden"}}>
       {!selected&&wide&&showRules&&plan&&<PlanInfoPanel plan={plan} onClose={()=>setShowRules(false)}/>}

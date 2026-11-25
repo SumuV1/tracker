@@ -228,6 +228,29 @@ test("produkt wbudowany: tylko do odczytu, własna wersja do poprawienia i usuni
   await page.keyboard.press("Escape"); await sleep(300);
 });
 
+test("sylwetka na mapie mięśni idzie za płcią z kalkulatora BMI", async () => {
+  const label = () => page.$eval("svg[aria-label^='Mapa mięśni']", el => el.getAttribute("aria-label")).catch(() => null);
+  const setSex = v => page.evaluate(v => {
+    const s = [...document.querySelectorAll("select")].find(x => [...x.options].some(o => o.value === "F"));
+    s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); return !!s;
+  }, v);
+  const toMuscles = async () => { assert.ok(await clickText("button, [role=tab]", /Mięśnie/)); await sleep(700); };
+
+  await go("/miesnie");
+  assert.match(await label(), /męska/, "konto testowe liczone jako mężczyzna");
+  await go("/kalorie/profil");
+  assert.ok(await setSex("F")); await sleep(200);
+  await toMuscles();
+  assert.match(await label(), /kobieca/);
+  // Ten sam zestaw mięśni do klikania w obu sylwetkach.
+  assert.ok(await page.$$eval("svg[aria-label^='Mapa mięśni'] path[style*='pointer']", p => p.length) > 50);
+  assert.ok(await clickText("button, [role=tab]", /Kalorie/)); await sleep(500);
+  if (!(await page.$("select"))) { await go("/kalorie/profil"); }
+  await setSex("M"); await sleep(200);
+  await toMuscles();
+  assert.match(await label(), /męska/);
+});
+
 test("bez błędów JS w trakcie", () => {
   assert.deepEqual(errors, []);
 });

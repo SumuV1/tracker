@@ -935,7 +935,9 @@ export default function App() {
           mainTab==="miesnie"||mainTab==="kalorie"?1180:680,margin:"0 auto"}}>
         {mainTab==="nawyki"&&<HabitsTab/>}
         {mainTab==="kalorie"&&<CaloriesTab/>}
-        {mainTab==="miesnie"&&<MuscleMap profile={serverProfile}/>}
+        {/* Sylwetka według płci wybranej w kalkulatorze BMI (formularz startuje
+            z ostatniego wyliczenia, więc po przeładowaniu to płeć z niego). */}
+        {mainTab==="miesnie"&&<MuscleMap profile={serverProfile} sex={profile.sex==="F"?"F":"M"}/>}
         {mainTab==="stabilizacja"&&<StabilityTab/>}
       </div>
     </div>
