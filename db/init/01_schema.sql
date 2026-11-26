@@ -215,6 +215,12 @@ CREATE INDEX IF NOT EXISTS meal_entries_user_day_idx ON meal_entries (user_id, d
 -- Godzina posiłku (NULL = nie podano; starsze wpisy jej nie mają). Z niej
 -- liczy się odstęp między posiłkami — zalecane minimum to 3 godziny.
 ALTER TABLE meal_entries ADD COLUMN IF NOT EXISTS eaten_at time;
+-- Identyfikator nadany przez przeglądarkę. Posiłek dodany bez sieci czeka
+-- w kolejce i może dojść dwa razy (odpowiedź zgubiona po drodze, ponowienie),
+-- więc serwer rozpoznaje go po tym kluczu zamiast dopisywać duplikat.
+-- NULL-e się nie kłócą: starsze wpisy i zapisy bez klucza są dozwolone.
+ALTER TABLE meal_entries ADD COLUMN IF NOT EXISTS client_id uuid;
+CREATE UNIQUE INDEX IF NOT EXISTS meal_entries_client_key ON meal_entries (user_id, client_id);
 
 -- ── Lista niewolnika ──────────────────────────────────────────────────────
 -- Odwrotność nawyku: rzeczy, od których użytkownik trzyma się z daleka.

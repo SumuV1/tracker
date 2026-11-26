@@ -80,6 +80,15 @@ export function reqId(value, field = "id") {
   return n;
 }
 
+// UUID nadany przez klienta (klucz idempotencji); brak = null.
+export function optUuid(value, field) {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) {
+    throw new BadRequest(`Pole "${field}" musi być identyfikatorem UUID.`);
+  }
+  return value.toLowerCase();
+}
+
 // Godzina "HH:MM"; pusta wartość znaczy „bez przypomnienia”.
 export function optTime(value, field) {
   if (value === undefined || value === null || value === "") return null;

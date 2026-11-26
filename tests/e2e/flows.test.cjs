@@ -160,6 +160,41 @@ test("bez sieci: aplikacja się otwiera, odhaczenie czeka i dochodzi po powrocie
   assert.equal(await habitCount(), before - 1, "serwer ma zmianę zrobioną offline");
 });
 
+// Telefon „w sieci”, ale serwer milczy (Tailscale rozłączony, wdrożenie) —
+// dokładnie wtedy przeglądarka zgłaszała gołe „Failed to fetch” i posiłek
+// przepadał. Teraz czeka w kolejce, widać go na liście i dochodzi sam.
+test("posiłek, gdy serwer nie odpowiada: czeka w kolejce i dochodzi raz", async () => {
+  await go("/kalorie/licznik");
+  assert.ok(await waitFor(() => page.evaluate(() => !!navigator.serviceWorker?.controller)), "service worker przejął stronę");
+  // Ryż jest już w tym dniu (test wyżej), więc liczymy wpisy, nie produkty.
+  const n = async () => { const t = await text(); return +((t.match(/· (\d+) wpis/) || t.match(/(\d+) produkt/) || [])[1]); };
+  const before = await n();
+  execFileSync("podman", ["stop", "-t", "2", APP]);
+  try {
+    assert.ok(await clickText("button", /Dodaj posiłek/)); await sleep(400);
+    assert.ok(await clickText("[role=dialog] button", /Dalej/)); await sleep(500);
+    const s = await page.$("[role=dialog] input[placeholder*='zukaj produktu']");
+    await s.type("ryż"); await sleep(800);
+    assert.ok(await page.evaluate(() => { const r = document.querySelector("[role=dialog] div[aria-pressed]"); r?.click(); return !!r; }), "produkt z listy offline");
+    await sleep(300);
+    assert.ok(await clickText("[role=dialog] button", /Dodaj do posiłku/));
+    assert.ok(await waitFor(async () => /W tym posiłku/.test(await text()), 15000), "wpis na liście posiłku");
+    const t = await text();
+    assert.doesNotMatch(t, /Failed to fetch/);
+    assert.match(t, /Zmiany czekające na wysłanie: 1/);
+    assert.ok(await clickText("[role=dialog] button", /Gotowe/)); await sleep(500);
+    assert.match(await text(), /czeka na wysłanie/, "oznaczony na liście dnia");
+    assert.equal(await n(), before + 1, "już liczy się w dniu");
+  } finally {
+    execFileSync("podman", ["start", APP]);
+    for (let i = 0; i < 30; i++) { try { if ((await fetch(URL_)).ok) break; } catch { /* jeszcze wstaje */ } await sleep(500); }
+  }
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  assert.ok(await waitFor(async () => !/czeka na wysłanie/.test(await text()), 20000), "doszedł po powrocie serwera");
+  await page.reload({ waitUntil: "networkidle0" }); await sleep(600);
+  assert.equal(await n(), before + 1, "serwer ma posiłek dokładnie raz");
+});
+
 test("BMI z datą: kalendarz liczy procent od limitu z dnia, nowe wyliczenie wstecz i usunięcie", async () => {
   const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString("sv-SE"); };
   const pl = s => s.split("-").reverse().join(".");

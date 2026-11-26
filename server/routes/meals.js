@@ -1,6 +1,6 @@
 import express from "express";
 import { query } from "../db.js";
-import { wrap, reqDate, reqText, reqNumber, optNumber, optTime, reqId, BadRequest } from "../http.js";
+import { wrap, reqDate, reqText, reqNumber, optNumber, optTime, optUuid, reqId, BadRequest } from "../http.js";
 
 export const mealRoutes = express.Router();
 
@@ -8,7 +8,7 @@ const SELECT_ENTRY = `
   SELECT id, day, food_id AS "foodId", name, grams, kcal,
          protein_g AS "proteinG", carbs_g AS "carbsG",
          fat_g AS "fatG", fiber_g AS "fiberG", salt_g AS "saltG",
-         to_char(eaten_at, 'HH24:MI') AS "eatenAt"
+         to_char(eaten_at, 'HH24:MI') AS "eatenAt", client_id AS "clientId"
     FROM meal_entries`;
 
 // Sumy dzienne za rok — to zapytanie zastępuje ściąganie całego dziennika
@@ -47,14 +47,22 @@ mealRoutes.post("/", wrap(async (req, res) => {
     );
     if (!rows.length) throw new BadRequest("Nie ma takiego produktu.");
   }
+  // `clientId` nadaje przeglądarka (posiłek z kolejki offline). Ten sam klucz
+  // drugi raz to ponowienie tego samego wpisu: nadpisuje go pełnym stanem
+  // z żądania, więc duplikatu nie ma, a poprawka zrobiona w kolejce wygrywa.
   const { rows } = await query(
     `INSERT INTO meal_entries
-       (user_id, day, food_id, name, grams, kcal, protein_g, carbs_g, fat_g, fiber_g, salt_g, eaten_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+       (user_id, day, food_id, name, grams, kcal, protein_g, carbs_g, fat_g, fiber_g, salt_g, eaten_at, client_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+     ON CONFLICT (user_id, client_id) DO UPDATE SET
+       day = EXCLUDED.day, food_id = EXCLUDED.food_id, name = EXCLUDED.name,
+       grams = EXCLUDED.grams, kcal = EXCLUDED.kcal, protein_g = EXCLUDED.protein_g,
+       carbs_g = EXCLUDED.carbs_g, fat_g = EXCLUDED.fat_g, fiber_g = EXCLUDED.fiber_g,
+       salt_g = EXCLUDED.salt_g, eaten_at = EXCLUDED.eaten_at
      RETURNING id, day, food_id AS "foodId", name, grams, kcal,
                protein_g AS "proteinG", carbs_g AS "carbsG",
                fat_g AS "fatG", fiber_g AS "fiberG", salt_g AS "saltG",
-               to_char(eaten_at, 'HH24:MI') AS "eatenAt"`,
+               to_char(eaten_at, 'HH24:MI') AS "eatenAt", client_id AS "clientId"`,
     [
       req.user.id,
       reqDate(b.day, "day"),
@@ -68,6 +76,7 @@ mealRoutes.post("/", wrap(async (req, res) => {
       optNumber(b.fiberG, "fiberG", { min: 0, max: 10000 }) ?? 0,
       optNumber(b.saltG, "saltG", { min: 0, max: 10000 }) ?? 0,
       optTime(b.eatenAt, "eatenAt"),
+      optUuid(b.clientId, "clientId"),
     ]
   );
   res.status(201).json(rows[0]);
@@ -103,7 +112,7 @@ mealRoutes.patch("/:id", wrap(async (req, res) => {
      RETURNING id, day, food_id AS "foodId", name, grams, kcal,
                protein_g AS "proteinG", carbs_g AS "carbsG",
                fat_g AS "fatG", fiber_g AS "fiberG", salt_g AS "saltG",
-               to_char(eaten_at, 'HH24:MI') AS "eatenAt"`,
+               to_char(eaten_at, 'HH24:MI') AS "eatenAt", client_id AS "clientId"`,
     [reqId(req.params.id), req.user.id, grams, hasTime, hasTime ? optTime(b.eatenAt, "eatenAt") : null]
   );
   if (!rows.length) return res.status(404).json({ error: "Nie ma takiego wpisu." });

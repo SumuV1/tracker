@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { api, outbox } from "./api.js";
-import { overlayLogs, overlayPlanLog } from "./lib/outbox.js";
+import { overlayLogs, overlayPlanLog, overlayMeals, overlayTotals, MEAL_KEY, pendingMealId, newClientId } from "./lib/outbox.js";
 import { STATE_MAP } from "./stability.js";
 import { MOBILE, NARROW, WIDE, XWIDE, useMedia, CATEGORIES, FONT, INK, BG, toISO, today, getLast7, getBMILabel, bfColor, plDate, parseDecimal } from "./lib/ui.js";
 import { LoginScreen } from "./components/LoginScreen.jsx";
@@ -73,6 +73,9 @@ export default function App() {
   const [offInfo,setOffInfo]=useState(null);         // { dropped, need } z ostatniego wyszukiwania
   const [offLoading,setOffLoading]=useState(false);
   const [calDate,setCalDate]=useState(today());
+  // Dzień otwarty w liczniku — dla zdarzeń kolejki, które przychodzą
+  // z opóźnieniem (posiłek doszedł, gdy wróciła sieć).
+  const calDateRef=useRef(calDate);calDateRef.current=calDate;
   const [modal,setModal]=useState(false);
   const [search,setSearch]=useState("");
   const [selCat,setSelCat]=useState("Wszystkie");
@@ -337,7 +340,7 @@ export default function App() {
     // telefonie nie może zobaczyć danych poprzedniego bez sieci.
     if(typeof caches!=="undefined")caches.delete("sledzik-api").catch(()=>{});
     setUser(null);setHabits([]);setHabitLogs({});setGoals([]);setServerProfile(null);setCalcs([]);setShowSettings(false);
-    setFoods([]);setDayEntries([]);setDailyTotals({});setKotwice([]);setLoading(true);
+    setFoods([]);setDayEntries([]);setDailyTotals({});totalsBase.current={};setKotwice([]);setLoading(true);
     loadedYears.current=new Set([year-1,year]);
   };
 
@@ -367,13 +370,23 @@ export default function App() {
     setFoods(r.items);setFoodsTruncated(r.truncated);
   },[]);
 
+  // Posiłki dodane bez sieci czekają w kolejce — dzień i kalendarz pokazują
+  // je od razu, oznaczone, zanim serwer je przyjmie.
+  // `totalsBase` — sumy dzienne z serwera, bez kolejki; nakładka liczy się
+  // od niej, więc po zmianie w kolejce nic nie dolicza się podwójnie.
+  const totalsBase=useRef({});
+  const showPendingMeals=useCallback(()=>{
+    setDayEntries(d=>overlayMeals(d,outbox.pending(),calDateRef.current));
+    setDailyTotals(overlayTotals(totalsBase.current,outbox.pending()));
+  },[]);
   const reloadDay=useCallback(async(day)=>{
-    setDayEntries(await api.meals(day));
+    setDayEntries(overlayMeals(await api.meals(day),outbox.pending(),day));
   },[]);
 
   const reloadTotals=useCallback(async()=>{
     const all=await Promise.all([...loadedYears.current].map(y=>api.dailyTotals(y)));
-    setDailyTotals(Object.fromEntries(all.flat().map(r=>[r.day,Math.round(r.kcal)])));
+    totalsBase.current=Object.fromEntries(all.flat().map(r=>[r.day,Math.round(r.kcal)]));
+    setDailyTotals(overlayTotals(totalsBase.current,outbox.pending()));
   },[year]);
 
   // Widok roku poszedł w rok, którego jeszcze nie ma w pamięci.
@@ -394,16 +407,22 @@ export default function App() {
   // z poprzedniej sesji), staje przy wylogowaniu. Zapis odrzucony przez
   // serwer cofa się stanem z serwera; wygasła sesja czeka na logowanie.
   const [sync,setSync]=useState(outbox.state());
+  const reloadMeals=()=>Promise.all([reloadDay(calDateRef.current),reloadTotals()]).catch(()=>{});
   const [online,setOnline]=useState(()=>typeof navigator==="undefined"||navigator.onLine!==false);
   useEffect(()=>outbox.subscribe(setSync),[]);
   useEffect(()=>{
     outbox.start(user?.id??null,{
       dropped:e=>{
         setError(`Nie udało się zapisać zmiany: ${e.message}`);
-        reloadLogs().catch(()=>{});
+        reloadLogs().catch(()=>{});reloadMeals();
         api.planLog(today()).then(xl=>setExLog({today:overlayPlanLog(exToMap(xl.today),outbox.pending(),today(),exKey),last:exToMap(xl.last)})).catch(()=>{});
       },
-      auth:()=>{setLoginNotice("Sesja wygasła — zaloguj się ponownie. Odhaczenia zrobione w międzyczasie wyślą się po zalogowaniu.");setUser(null);},
+      auth:()=>{setLoginNotice("Sesja wygasła — zaloguj się ponownie. Zmiany zrobione w międzyczasie wyślą się po zalogowaniu.");setUser(null);},
+      sent:e=>{
+        if(!e.key.startsWith(MEAL_KEY))return;
+        setMealAdded(a=>a.map(r=>r.clientId===e.body.clientId?{...r,pending:false}:r));
+        reloadMeals();
+      },
     });
   },[user?.id]);
   useEffect(()=>{
@@ -614,45 +633,84 @@ export default function App() {
   const bmiVal=serverProfile?.bmi??null;
 
   // ── Posiłki ──
+  // Posiłek ma klucz z przeglądarki (`clientId`). Gdy serwer nie odpowiada
+  // (brak sieci, telefon bez Tailscale, wdrożenie w toku), wpis idzie do
+  // kolejki i wysyła się sam — zamiast przepaść z „Failed to fetch”.
+  // Odmowa serwera (4xx, 500) to dalej zwykły błąd w banerze.
+  const isPending=id=>typeof id==="string"&&id.startsWith("p:");
+  const pendingKey=id=>MEAL_KEY+id.slice(2);
+  const queueMeal=body=>outbox.put(MEAL_KEY+body.clientId,"POST","/meals",body);
+  // Odświeżenie dnia i kalendarza po zmianie posiłku. Bez sieci (i bez kopii
+  // w service workerze) zostaje stan na ekranie z aktualną kolejką na wierzchu
+  // — zmiana w kolejce się udała, więc to nie jest błąd do pokazania.
+  const refreshMeals=async()=>{
+    try{await Promise.all([reloadDay(calDate),reloadTotals()]);}
+    catch(e){if(e.status)throw e;showPendingMeals();}
+  };
   const addFood=()=>run(async()=>{
     if(!selFood||!(gramsNum>0))return;
     const ratio=gramsNum/100;
     const r1=v=>Math.round((v||0)*ratio*10)/10;
-    const row=await api.addMeal({
+    const body={
+      clientId:newClientId(),
       day:calDate,foodId:selFood.id??null,name:selFood.name,grams:gramsNum,
       kcal:Math.round(selFood.kcal*ratio),
       proteinG:r1(selFood.proteinG),carbsG:r1(selFood.carbsG),
       fatG:r1(selFood.fatG),fiberG:r1(selFood.fiberG),saltG:r1(selFood.saltG),
       eatenAt:mealTime||null,
-    });
-    await Promise.all([reloadDay(calDate),reloadTotals()]);
+    };
+    let row;
+    try{
+      row=await api.addMeal(body);
+    }catch(e){
+      if(e.status&&e.status<502)throw e;
+      await queueMeal(body);
+      // Kolejka próbuje od razu; jeśli w tej chwili się udało, wpis jest zwykły.
+      const waiting=outbox.pending().some(x=>x.key===MEAL_KEY+body.clientId);
+      row={...body,id:waiting?pendingMealId(body.clientId):body.clientId,pending:waiting};
+    }
+    await refreshMeals();
     // Okno zostaje otwarte: posiłek to zwykle kilka produktów o tej samej
     // godzinie. Czyścimy wybór produktu, godzina i lista zostają.
     setMealAdded(a=>[...a,row]);
     setSelFood(null);setSearch("");setGrams("100");setOffResults(null);setOffQuery("");closeCustomForm();
   });
+  // Zmiana wpisu z kolejki: nowy pełny stan pod tym samym kluczem, z tym
+  // samym przeskalowaniem co na serwerze (PATCH /meals/:id).
+  const patchPending=(id,{grams,...rest})=>{
+    const e=outbox.pending().find(x=>x.key===pendingKey(id));
+    if(!e)return;
+    const b={...e.body,...rest};
+    if(grams!==undefined&&grams!==b.grams){
+      const k=grams/b.grams,r2=v=>Math.round((v||0)*k*100)/100;
+      Object.assign(b,{grams,kcal:r2(b.kcal),proteinG:r2(b.proteinG),carbsG:r2(b.carbsG),fatG:r2(b.fatG),fiberG:r2(b.fiberG),saltG:r2(b.saltG)});
+    }
+    return queueMeal(b);
+  };
+  const changeMeal=async(id,patch)=>isPending(id)?patchPending(id,patch):api.updateMeal(id,patch);
+  const dropMeal=async id=>isPending(id)?outbox.remove(pendingKey(id)):api.deleteMeal(id);
   const removeEntry=id=>run(async()=>{
-    await api.deleteMeal(id);
-    await Promise.all([reloadDay(calDate),reloadTotals()]);
+    await dropMeal(id);
+    await refreshMeals();
   });
   const saveGrams=id=>run(async()=>{
     const g=Number(editGramsVal);
     if(!(g>0))return;
     // Serwer przeskalowuje wartości odżywcze sam — przeglądarka wysyła samą
     // gramaturę i przyjmuje to, co wróci.
-    await api.updateMeal(id,{grams:g,eatenAt:editMealTime||null});
+    await changeMeal(id,{grams:g,eatenAt:editMealTime||null});
     setEditGramsId(null);setEditGramsVal("");setEditMealTime("");
-    await Promise.all([reloadDay(calDate),reloadTotals()]);
+    await refreshMeals();
   });
   // Edycja zapisanego posiłku (tabs/MealEditor.jsx): zmiana dotyczy kilku
   // wpisów naraz — godzina całego posiłku albo usunięcie go w całości.
   const updateMealEntries=(ids,patch)=>run(async()=>{
-    await Promise.all(ids.map(id=>api.updateMeal(id,patch)));
-    await Promise.all([reloadDay(calDate),reloadTotals()]);
+    await Promise.all(ids.map(id=>changeMeal(id,patch)));
+    await refreshMeals();
   });
   const deleteMealEntries=ids=>run(async()=>{
-    await Promise.all(ids.map(id=>api.deleteMeal(id)));
-    await Promise.all([reloadDay(calDate),reloadTotals()]);
+    await Promise.all(ids.map(id=>dropMeal(id)));
+    await refreshMeals();
   });
   // „Dodaj produkt do tego posiłku”: okno dodawania otwiera się od razu na
   // kroku produktów, z godziną posiłku i jego dotychczasowym składem na liście.
@@ -773,7 +831,8 @@ export default function App() {
   useEffect(()=>{
     if(!user||!modal||foodTab!=="local")return;
     const t=setTimeout(()=>{
-      reloadFoods(foodQuery()).catch(e=>setError(e.message));
+      // Bez sieci zostaje lista filtrowana lokalnie — to nie błąd do banera.
+      reloadFoods(foodQuery()).catch(e=>{if(e.status)setError(e.message);});
     },250);
     return()=>clearTimeout(t);
   },[user,modal,foodTab,search,selCat,reloadFoods]);
@@ -881,7 +940,7 @@ export default function App() {
             marginBottom:16,color:"#f1d58a",fontSize:13,lineHeight:1.5}}>
             📴 Brak połączenia. {sync.pending
               ?<>Zmiany czekające na wysłanie: <b>{sync.pending}</b> — pójdą same, gdy sieć wróci.</>
-              :"Widzisz ostatnio zapisane dane; odhaczenia nawyków i ćwiczeń zapiszą się, gdy sieć wróci."}
+              :"Widzisz ostatnio zapisane dane; odhaczenia, ćwiczenia i posiłki zapiszą się, gdy sieć wróci."}
           </div>
         )}
 

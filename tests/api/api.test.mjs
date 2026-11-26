@@ -87,6 +87,24 @@ test("posiłek z godziną: zapis, zmiana godziny, pusta zmiana to 400", async ()
   assert.equal((await a("DELETE", `/meals/${m.data.id}`)).status, 200);
 });
 
+test("posiłek z kolejki offline: ten sam clientId to ten sam wpis, także u drugiego konta osobno", async () => {
+  const clientId = "3f2b8c1e-5a7d-4e9b-8c2a-1d0e9f8a7b6c";
+  const body = { clientId, day: DAY, name: "Test API — z kolejki", grams: 100, kcal: 200, eatenAt: "08:15" };
+  const first = await a("POST", "/meals", body);
+  assert.equal(first.status, 201);
+  assert.equal(first.data.clientId, clientId);
+  // Ponowienie (odpowiedź zgubiona po drodze) z poprawką zrobioną w kolejce.
+  const again = await a("POST", "/meals", { ...body, grams: 150, kcal: 300 });
+  assert.equal(again.data.id, first.data.id, "bez duplikatu");
+  assert.equal(Number(again.data.kcal), 300, "pełny stan z ponowienia");
+  const day = (await a("GET", `/meals?day=${DAY}`)).data.filter(m => m.clientId === clientId);
+  assert.equal(day.length, 1);
+  const other = await b("POST", "/meals", body);
+  assert.notEqual(other.data.id, first.data.id, "klucz liczy się w obrębie konta");
+  assert.equal((await a("POST", "/meals", { ...body, clientId: "nie-uuid" })).status, 400);
+  for (const [who, m] of [[a, first], [b, other]]) assert.equal((await who("DELETE", `/meals/${m.data.id}`)).status, 200);
+});
+
 test("wyliczenia BMI z datą: zakresy, zastąpienie tej samej daty, przyszłość to 400, cudze 404", async () => {
   const shift = n => { const d = new Date(DAY + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const base = { heightCm: 170, ageYears: 40, sex: "F", activity: 1 };

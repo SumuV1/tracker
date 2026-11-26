@@ -134,6 +134,13 @@ export default function CaloriesTab(){
       <DeleteBtn onDelete={()=>removeEntry(e.id)} title="Usuń wpis"/>
     </>
   );
+  // Wpis z kolejki offline: jest na liście i w sumach, ale serwer go jeszcze
+  // nie ma. Edycja i usuwanie działają — zmieniają wpis w kolejce.
+  const pendingTag=(
+    <span title="Dodane bez połączenia — wyśle się samo, gdy wróci sieć"
+      style={{flexShrink:0,fontSize:10,fontWeight:700,padding:"1px 6px",borderRadius:20,whiteSpace:"nowrap",
+        background:"#2a2410",border:"1px solid #5a4a1a",color:"#f1d58a"}}>📤 czeka na wysłanie</span>
+  );
   // Godzina wpisu jako znaczek; czerwony, gdy posiłek wypadł za wcześnie.
   const timeTag=(t,red)=>(
     <span key={t} title={red?"Za wcześnie — mniej niż 3 h od poprzedniego posiłku":`Godzina posiłku: ${t}`}
@@ -475,7 +482,7 @@ export default function CaloriesTab(){
                             )}
                           </div>
                           {/* Godzina w drugiej linii — przy nazwie zabierała jej połowę szerokości na telefonie. */}
-                          <div style={{fontSize:11,color:INK.muted,display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>{groupTimes(g)}<span>{n1(g.grams)}g · T:{n1(g.fatG)}g W:{n1(g.carbsG)}g B:{n1(g.proteinG)}g Bł:{n1(g.fiberG)}g Sól:{n1(g.saltG)}g</span></div>
+                          <div style={{fontSize:11,color:INK.muted,display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>{g.entries.some(e=>e.pending)&&pendingTag}{groupTimes(g)}<span>{n1(g.grams)}g · T:{n1(g.fatG)}g W:{n1(g.carbsG)}g B:{n1(g.proteinG)}g Bł:{n1(g.fiberG)}g Sól:{n1(g.saltG)}g</span></div>
                         </div>
                         <div style={{display:"flex",alignItems:"center",justifyContent:"flex-end",gap:8,flexWrap:"wrap",flexShrink:0,marginLeft:"auto",maxWidth:"100%",minWidth:0}}>
                           <span style={{fontSize:14,fontWeight:700,color:NUTRIENT.kcal}}>{Math.round(g.kcal)} kcal</span>
@@ -487,6 +494,7 @@ export default function CaloriesTab(){
                           {g.entries.map(e=>(
                             <div key={e.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,padding:"5px 0",flexWrap:"wrap"}}>
                               <div style={{fontSize:11,color:INK.soft,flex:"1 1 100px",minWidth:0,display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
+                                {e.pending&&pendingTag}
                                 {e.eatenAt&&timeTag(e.eatenAt,early.has(e.id))}
                                 {n1(e.grams)}g · T:{n1(e.fatG)}g W:{n1(e.carbsG)}g B:{n1(e.proteinG)}g
                               </div>
@@ -619,7 +627,7 @@ export default function CaloriesTab(){
               <div style={{fontSize:11,color:INK.muted,marginBottom:4}}>W tym posiłku</div>
               {mealAdded.map(e=>(
                 <div key={e.id} style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:12.5,padding:"2px 0"}}>
-                  <span style={{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",color:"#ddd"}}>{e.name} · {n1(e.grams)} g</span>
+                  <span style={{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",color:"#ddd"}}>{e.pending&&<span title="Czeka na wysłanie" aria-label="czeka na wysłanie">📤 </span>}{e.name} · {n1(e.grams)} g</span>
                   <span style={{flexShrink:0,color:NUTRIENT.kcal,fontWeight:700}}>{Math.round(e.kcal)} kcal</span>
                 </div>
               ))}

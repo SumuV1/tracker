@@ -14,13 +14,31 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, { method = "GET", body } = {}) {
-  const res = await fetch(BASE + path, {
-    method,
-    credentials: "same-origin",       // ciasteczko sesji
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+// Żądanie bez odpowiedzi (brak sieci, telefon bez połączenia z VPN, serwer
+// leży, minął `timeout`). Przeglądarka zgłasza to gołym „Failed to fetch”;
+// tu dostaje polski komunikat i status 0 — kolejka zapisów (lib/outbox.js)
+// i ładowanie danych rozpoznają po braku statusu, że to sieć, nie odmowa.
+export const NO_CONNECTION = "Brak połączenia z serwerem. Sprawdź internet i Tailscale na tym urządzeniu.";
+
+async function request(path, { method = "GET", body, timeout = 0 } = {}) {
+  // Przy połączeniu, które milczy (pakiety giną po drodze), fetch potrafi
+  // czekać minutami. Zapisy, które da się odłożyć do kolejki, mają limit.
+  const ctrl = timeout ? new AbortController() : null;
+  const timer = ctrl && setTimeout(() => ctrl.abort(), timeout);
+  let res;
+  try {
+    res = await fetch(BASE + path, {
+      method,
+      credentials: "same-origin",       // ciasteczko sesji
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+      signal: ctrl?.signal,
+    });
+  } catch {
+    throw new ApiError(NO_CONNECTION, 0);
+  } finally {
+    clearTimeout(timer);
+  }
 
   let data = null;
   try {
@@ -41,7 +59,7 @@ const qs = params =>
 // Zapisy, które mają przetrwać brak sieci (lib/outbox.js). Klucz to zasób:
 // nowszy stan tego samego odhaczenia zastępuje starszy w kolejce.
 const storage = (() => { try { return globalThis.localStorage || null; } catch { return null; } })();
-export const outbox = createOutbox({ send: (method, path, body) => request(path, { method, body }), storage });
+export const outbox = createOutbox({ send: (method, path, body) => request(path, { method, body, timeout: 15000 }), storage });
 
 export const api = {
   me: () => request("/auth/me"),
@@ -90,7 +108,9 @@ export const api = {
 
   meals: day => request(`/meals?${qs({ day })}`),
   dailyTotals: year => request(`/meals/daily-totals?${qs({ year })}`),
-  addMeal: body => request("/meals", { method: "POST", body }),
+  // Z `clientId` (App.jsx): bez odpowiedzi w 10 s posiłek idzie do kolejki,
+  // a gdyby jednak doszedł, ponowienie z tym samym kluczem go nie zdubluje.
+  addMeal: body => request("/meals", { method: "POST", body, timeout: 10000 }),
   updateMeal: (id, body) => request(`/meals/${id}`, { method: "PATCH", body }),
   deleteMeal: id => request(`/meals/${id}`, { method: "DELETE" }),
 

@@ -2,7 +2,7 @@
 // odhaczeń, nowszy stan zastępuje starszy, błędy serwera są rozróżniane.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createOutbox, overlayLogs, overlayPlanLog } from "../../frontend/src/lib/outbox.js";
+import { createOutbox, overlayLogs, overlayPlanLog, overlayMeals, overlayTotals, newClientId } from "../../frontend/src/lib/outbox.js";
 
 const memStorage = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k), m }; };
 // Zegar, którego timery odpalamy ręcznie — testy nie czekają na ponowienia.
@@ -125,4 +125,43 @@ test("overlayPlanLog bierze tylko wpisy z danego dnia", () => {
   assert.equal(out["2|ex|mon|0"], undefined, "odznaczone bez ciężaru znika");
   assert.equal(out["2|ex|mon|1"].maxLoad, 62.5);
   assert.equal(out["2|ex|mon|2"], undefined, "wpis z innego dnia pominięty");
+});
+
+const meal = (clientId, day, kcal, extra = {}) => ({ key: `meal:${clientId}`, method: "POST", path: "/meals", body: { clientId, day, name: "Ryż", grams: 100, kcal, ...extra } });
+
+test("posiłek z kolejki: zgłasza wysłanie, a usunięty przed wysłaniem nie idzie wcale", async () => {
+  let net = false; const sent = [], done = [];
+  const timers = manualTimers();
+  const ob = createOutbox({ send: async (...a) => { if (!net) throw offline(); sent.push(a); }, storage: memStorage(), timers });
+  await ob.start(1, { sent: e => done.push(e.key) });
+  const a = meal("a", "2026-11-26", 300), b = meal("b", "2026-11-26", 120);
+  await ob.put(a.key, a.method, a.path, a.body);
+  await ob.put(b.key, b.method, b.path, b.body);
+  ob.remove("meal:a");
+  assert.deepEqual(ob.pending().map(e => e.key), ["meal:b"]);
+  net = true; await ob.flush();
+  assert.deepEqual(sent.map(x => x[2].clientId), ["b"]);
+  assert.deepEqual(done, ["meal:b"]);
+});
+
+test("overlayMeals dokłada posiłki z kolejki danego dnia bez dublowania tych, które serwer już ma", () => {
+  const server = [{ id: 10, day: "2026-11-26", kcal: 200, clientId: "x" }, { id: 11, day: "2026-11-26", kcal: 50, clientId: null }];
+  const pending = [meal("x", "2026-11-26", 200), meal("y", "2026-11-26", 90), meal("z", "2026-11-25", 400),
+    { key: "log:1_2026-11-26", method: "PUT", path: "/habits/1/logs/2026-11-26", body: null }];
+  const out = overlayMeals(server, pending, "2026-11-26");
+  assert.deepEqual(out.map(e => e.id), [10, 11, "p:y"]);
+  assert.equal(out[2].pending, true);
+  // Ponowne nałożenie (po zmianie w kolejce) zastępuje stare wpisy z kolejki.
+  assert.deepEqual(overlayMeals(out, [meal("y", "2026-11-26", 45)], "2026-11-26").map(e => [e.id, e.kcal]), [[10, 200], [11, 50], ["p:y", 45]]);
+});
+
+test("overlayTotals dolicza kolejkę do sum z serwera", () => {
+  assert.deepEqual(overlayTotals({ "2026-11-26": 1000 }, [meal("y", "2026-11-26", 90.4), meal("z", "2026-11-25", 400)]),
+    { "2026-11-26": 1090, "2026-11-25": 400 });
+});
+
+test("newClientId daje UUID v4 także bez crypto.randomUUID", () => {
+  const re = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  assert.match(newClientId(), re);
+  assert.match(newClientId({ getRandomValues: a => a.fill(255) }), re);
 });

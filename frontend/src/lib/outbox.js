@@ -1,10 +1,11 @@
-// Kolejka zapisów, które mają przetrwać brak sieci: odhaczenia nawyków
-// i dziennik planu treningowego. Na siłowni czy w piwnicy zasięg znika
-// akurat wtedy, gdy się odhacza — zmiana ma zostać na ekranie i dojść na
-// serwer sama, gdy sieć wróci.
+// Kolejka zapisów, które mają przetrwać brak sieci: odhaczenia nawyków,
+// dziennik planu treningowego i dodane posiłki. Na siłowni czy w piwnicy
+// zasięg znika akurat wtedy, gdy się odhacza — zmiana ma zostać na ekranie
+// i dojść na serwer sama, gdy sieć wróci.
 //
 // Każdy wpis to CAŁY docelowy stan jednego zasobu (PUT/DELETE odhaczenia,
-// pełne ustawienie pozycji planu), więc wysłanie go dwa razy nic nie psuje,
+// pełne ustawienie pozycji planu, posiłek z kluczem `clientId`, który serwer
+// rozpoznaje przy ponowieniu), więc wysłanie go dwa razy nic nie psuje,
 // a nowszy wpis o tym samym kluczu po prostu zastępuje starszy w kolejce —
 // trzy szybkie tapnięcia to jedno żądanie z ostatnim stanem.
 //
@@ -21,7 +22,7 @@ export function createOutbox({ send, storage = null, timers = globalThis } = {})
   let uid = null, queue = [], seq = 0;
   let flushing = null, retryTimer = null, retryDelay = RETRY_MIN;
   let state = { pending: 0, offline: false, blocked: false };
-  let onDropped = () => {}, onAuth = () => {};
+  let onDropped = () => {}, onAuth = () => {}, onSent = () => {};
   const listeners = new Set();
 
   const save = () => {
@@ -57,6 +58,7 @@ export function createOutbox({ send, storage = null, timers = globalThis } = {})
       queue = queue.filter(x => x.id !== e.id); save();
       retryDelay = RETRY_MIN;
       emit({ offline: false, blocked: false });
+      onSent(e);
     }
   }
 
@@ -70,9 +72,9 @@ export function createOutbox({ send, storage = null, timers = globalThis } = {})
   return {
     // Konto, którego kolejkę obsługujemy (null przy wylogowaniu). Kolejka
     // innego konta zostaje w localStorage i czeka na jego zalogowanie.
-    start(userId, { dropped, auth } = {}) {
+    start(userId, { dropped, auth, sent } = {}) {
       timers.clearTimeout(retryTimer); retryTimer = null; retryDelay = RETRY_MIN;
-      uid = userId; onDropped = dropped || (() => {}); onAuth = auth || (() => {});
+      uid = userId; onDropped = dropped || (() => {}); onAuth = auth || (() => {}); onSent = sent || (() => {});
       queue = [];
       if (uid && storage) {
         try { queue = JSON.parse(storage.getItem(storeKey(uid))) || []; } catch { queue = []; }
@@ -89,6 +91,14 @@ export function createOutbox({ send, storage = null, timers = globalThis } = {})
       if (at >= 0) queue[at] = entry; else queue.push(entry);
       save(); emit({});
       return flush();
+    },
+    // Wycofuje czekający zapis (np. posiłek usunięty, zanim doszedł).
+    // Wpis właśnie wysyłany może jeszcze dojść — wtedy zobaczy go
+    // przeładowanie po `sent`, jak każdy inny zapisany.
+    remove(key) {
+      const before = queue.length;
+      queue = queue.filter(e => e.key !== key);
+      if (queue.length !== before) { save(); emit({}); }
     },
     flush,
     pending: () => queue.slice(),
@@ -120,5 +130,36 @@ export function overlayPlanLog(map, pending, date, keyOf) {
     const k = keyOf(b.planId, b.kind, b.dayKey, b.exIndex);
     if (b.done || b.maxLoad != null) out[k] = { ...out[k], ...b }; else delete out[k];
   }
+  return out;
+}
+
+// Posiłki z kolejki (klucz „meal:<clientId>”) jako wpisy dnia `day`, dopisane
+// do tego, co przyszło z serwera. Mają `pending: true` i id „p:<clientId>”,
+// żeby lista mogła je oznaczyć, a edycja trafiła do kolejki, nie do API.
+// Wpis, który serwer już ma (ten sam `clientId`), nie dubluje się.
+export const MEAL_KEY = "meal:";
+// UUID v4; `randomUUID` jest tylko w bezpiecznym kontekście (HTTPS, localhost).
+export function newClientId(cryptoApi = globalThis.crypto) {
+  if (cryptoApi?.randomUUID) return cryptoApi.randomUUID();
+  const b = cryptoApi.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map(x => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+export const pendingMealId = clientId => `p:${clientId}`;
+export function pendingMeals(pending) {
+  return pending.filter(e => e.key.startsWith(MEAL_KEY))
+    .map(e => ({ ...e.body, id: pendingMealId(e.body.clientId), pending: true }));
+}
+export function overlayMeals(entries, pending, day) {
+  const saved = entries.filter(e => !e.pending);
+  const known = new Set(saved.map(e => e.clientId).filter(Boolean));
+  return [...saved,
+    ...pendingMeals(pending).filter(m => m.day === day && !known.has(m.clientId))];
+}
+// Sumy dzienne kalendarza z doliczonymi posiłkami z kolejki.
+export function overlayTotals(totals, pending) {
+  const out = { ...totals };
+  for (const m of pendingMeals(pending)) out[m.day] = (out[m.day] || 0) + Math.round(m.kcal);
   return out;
 }
