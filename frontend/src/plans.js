@@ -4,7 +4,7 @@
 // Same plany leżą w bazie (tabela training_plans) w formacie
 // „sledzik-plan/1" opisanym w shared/planSchema.mjs. Przykładowy plan,
 // który można wgrać jednym przyciskiem i który służy za wzór pliku do
-// importu, to shared/plans/tyler-durden.json.
+// importu, to shared/plans/w1.json.
 
 export const WEEKDAYS = [
   { key: "mon", label: "Poniedziałek", short: "Pon" },

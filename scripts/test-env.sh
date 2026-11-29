@@ -89,7 +89,7 @@ seed() {
   req POST avoid '{"name":"Scrollowanie telefonu w łóżku","note":"Telefon ładuje się w kuchni"}'
   req POST anchors '{"emoji":"🌊","label":"Fala mija — oddychaj"}'
   req POST stability/principles/seed
-  req POST plans "$(cat shared/plans/tyler-durden.json)"
+  req POST plans "$(cat shared/plans/w1.json)"
   psql_ <<'SQL'
 -- odhaczenia z 60 dni, ~70% skuteczności; dziś Finanse nieodhaczone (test e2e)
 INSERT INTO habit_logs (habit_id, day)

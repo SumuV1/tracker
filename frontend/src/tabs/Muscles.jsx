@@ -598,7 +598,7 @@ export function MuscleMap({profile,sex="M"}){
           Nie masz jeszcze planu. Zacznij od przykładowego — jest też wzorem pliku do importu.
           <div style={{marginTop:8}}>
             <button onClick={loadExample} disabled={exampleBusy} style={{background:ACC+"22",border:`1px solid ${ACC}`,borderRadius:10,padding:"9px 14px",minHeight:40,color:ACC,fontWeight:600,fontSize:13,cursor:"pointer"}}>
-              {exampleBusy?"Wgrywam…":"★ Wgraj przykład: Tyler Durden"}
+              {exampleBusy?"Wgrywam…":"★ Wgraj przykład: W1"}
             </button>
           </div>
         </div>
@@ -685,7 +685,7 @@ export function MuscleMap({profile,sex="M"}){
           style={{...smallBtn,border:"1px dashed #3a3f52",color:INK.soft}}>↓</button>
       </div>
       {!plans.length&&(
-        <button onClick={loadExample} disabled={exampleBusy} title="Wgraj przykładowy plan: Tyler Durden"
+        <button onClick={loadExample} disabled={exampleBusy} title="Wgraj przykładowy plan: W1"
           style={{background:ACC+"22",border:`1px solid ${ACC}`,borderRadius:10,padding:"8px 10px",minHeight:40,color:ACC,
             fontWeight:600,fontSize:13,lineHeight:1.3,textAlign:"left",cursor:"pointer"}}>
           {exampleBusy?"Wgrywam…":"★ Wgraj przykład"}

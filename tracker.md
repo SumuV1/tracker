@@ -80,7 +80,7 @@ tracker/
 │       └── tabs/             # Stability (+ Beliefs), Habits (+ Goals), Calories, Muscles (+ PlanEditor, RecipeEditor)
 ├── shared/
 │   ├── planSchema.mjs            # format sledzik-plan/1: walidator wspólny dla przeglądarki i API
-│   └── plans/tyler-durden.json   # przykładowy plan = wzór pliku do importu
+│   └── plans/w1.json            # przykładowy plan = wzór pliku do importu
 └── scripts/
     ├── deploy.sh
     ├── teardown.sh              # odwrotność deploy.sh
@@ -658,7 +658,7 @@ sylwetka nie wyświetli). Katalog `shared/` jest kopiowany do obrazu obok
 ```json
 {
   "format": "sledzik-plan/1",
-  "name": "Tyler Durden", "summary": "…", "note": "…",
+  "name": "W1", "summary": "…", "note": "…",
   "rules": [{ "title": "Przerwy", "text": "…" }],
   "days": {
     "mon": {
@@ -679,7 +679,7 @@ Reszta opcjonalna; `short` domyślnie z tytułu. Identyfikatory mięśni
 (`MUSCLE_IDS`) muszą pokrywać się z kluczami `MUSCLES` w
 `frontend/src/lib/muscles.js`. Limity długości w `LIMITS`.
 
-**Przykład** — `shared/plans/tyler-durden.json`: scalony plan Tyler Durden
+**Przykład** — `shared/plans/w1.json`: scalony plan W1
 (pięć dni siłowych, cardio, niedziela wolna), bez uwag o różnicach wobec
 poprzednich wersji. Jest wzorem pliku do importu i tym, co wgrywa przycisk
 „Wgraj przykład" na pustej liście planów.

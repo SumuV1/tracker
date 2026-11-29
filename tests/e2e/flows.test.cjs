@@ -79,7 +79,7 @@ test("posiłek: najpierw godzina, potem produkty, kilka bez zamykania okna", asy
 });
 
 test("ćwiczenie z planu: odhaczenie i ciężar zostają po przeładowaniu", async () => {
-  const openDay = async () => { await go("/miesnie"); await clickText("button", /^✓? ?Tyler Durden/); await sleep(400); await clickText("button", /^PON/); await sleep(600); };
+  const openDay = async () => { await go("/miesnie"); await clickText("button", /^✓? ?W1\b/); await sleep(400); await clickText("button", /^PON/); await sleep(600); };
   await openDay();
   const cb = await page.$("button[role=checkbox][aria-checked=false]");
   const label = await cb.evaluate(e => e.getAttribute("aria-label"));

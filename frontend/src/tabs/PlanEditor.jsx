@@ -5,7 +5,7 @@ import { MUSCLES } from "../lib/muscles.js";
 import { WEEKDAYS } from "../plans.js";
 import { guessMuscles } from "../lib/muscleGuess.js";
 import { validatePlan, emptyPlan, DAY_KEYS, MUSCLE_IDS, LIMITS } from "../../../shared/planSchema.mjs";
-import EXAMPLE_PLAN from "../../../shared/plans/tyler-durden.json";
+import EXAMPLE_PLAN from "../../../shared/plans/w1.json";
 
 // ══════════════════════════════════════════════════════════════════
 //  EDYTOR PLANU TRENINGOWEGO
@@ -329,7 +329,7 @@ export default function PlanEditor({ initial, planId, mode = "form", onClose }) 
     if (file.size > LIMITS.bytes * 2) { setNotice("Plik jest za duży."); return; }
     load(parseImport(await file.text()), `plik ${file.name}`);
   };
-  const loadExample = () => load(toForm(EXAMPLE_PLAN), "przykładowy plan Tyler Durden");
+  const loadExample = () => load(toForm(EXAMPLE_PLAN), "przykładowy plan W1");
 
   const save = async () => {
     const { errors: errs, plan } = validatePlan(form);
@@ -382,7 +382,7 @@ export default function PlanEditor({ initial, planId, mode = "form", onClose }) 
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
                 <input ref={fileRef} type="file" accept=".json,application/json" onChange={e => { loadFile(e.target.files?.[0]); e.target.value = ""; }} style={{ display: "none" }} aria-hidden="true" tabIndex={-1} />
                 <button type="button" onClick={() => fileRef.current?.click()} style={btn(false)}>📂 Wybierz plik</button>
-                <button type="button" onClick={loadExample} style={btn(false)}>★ Przykład: Tyler Durden</button>
+                <button type="button" onClick={loadExample} style={btn(false)}>★ Przykład: W1</button>
                 {!planId && <button type="button" onClick={() => setImportOpen(false)} style={ghost}>Wypełnię ręcznie</button>}
               </div>
               <textarea value={importText} onChange={e => setImportText(e.target.value)} placeholder="…albo wklej tutaj zawartość pliku JSON" rows={5} spellCheck={false} aria-label="JSON planu" style={{ ...area, fontFamily: MONO, fontSize: 12 }} />
@@ -394,7 +394,7 @@ export default function PlanEditor({ initial, planId, mode = "form", onClose }) 
           )}
 
           <Field text="Nazwa planu">
-            <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="np. Tyler Durden" maxLength={LIMITS.name} style={{ ...inp, fontSize: 15, fontWeight: 600 }} />
+            <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="np. W1" maxLength={LIMITS.name} style={{ ...inp, fontSize: 15, fontWeight: 600 }} />
           </Field>
           <Field text="Opis" hint="jedno–dwa zdania, opcjonalnie">
             <textarea value={form.summary} onChange={e => setForm(f => ({ ...f, summary: e.target.value }))} rows={2} maxLength={LIMITS.summary} style={area} />

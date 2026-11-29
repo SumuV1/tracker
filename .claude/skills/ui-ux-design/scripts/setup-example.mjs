@@ -16,7 +16,7 @@ export default async function setup(page, { width }) {
   }
   // 2. Widok do zmierzenia — tu: zakładka Mięśnie, plan, poniedziałek.
   await page.goto(new URL("/miesnie", page.url()).href, { waitUntil: "networkidle0" });
-  await clickText("button", /^Tyler Durden/); await sleep(400);
+  await clickText("button", /^W1\b/); await sleep(400);
   await clickText("button", /^PON/); await sleep(600);
   // 3. Stan rozwinięty — mierz go osobnym przebiegiem (AUDIT_OPEN=1), bo
   //    zwinięty i rozwinięty mają inne problemy.
