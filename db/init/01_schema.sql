@@ -15,6 +15,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS users_login_key ON users (lower(login));
 -- ekranie głównym). NULL = stabilizacja. Dozwolone wartości pilnuje API —
 -- lista zakładek żyje w kodzie, nie w bazie.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS start_tab text;
+-- Zakładki ukryte na tym koncie (klucze z TABS w frontend/src/lib/router.js).
+-- Trzymamy ukryte, nie widoczne: zakładka dodana w przyszłości pokaże się
+-- każdemu sama. Co najmniej jedna musi zostać — pilnuje API.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS hidden_tabs text[] NOT NULL DEFAULT '{}';
 
 CREATE TABLE IF NOT EXISTS sessions (
   token      text PRIMARY KEY,

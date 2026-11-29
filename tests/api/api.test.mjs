@@ -185,3 +185,19 @@ test("rola administratora jest w danych sesji", async () => {
   assert.equal((await a("GET", "/auth/me")).data.user.isAdmin, true);
   assert.equal((await b("GET", "/auth/me")).data.user.isAdmin, false);
 });
+
+test("widoczne zakładki: zapis na koncie, start przechodzi z ukrytej, ostatniej nie da się ukryć", async () => {
+  assert.equal((await b("PUT", "/auth/start-tab", { startTab: "/kalorie" })).status, 200);
+  const r = await b("PUT", "/auth/tabs", { hiddenTabs: ["kalorie", "stabilizacja"] });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data.hiddenTabs, ["stabilizacja", "kalorie"]);
+  assert.equal(r.data.startTab, "/nawyki", "start z ukrytych kalorii na pierwszą widoczną");
+  const me = (await b("GET", "/auth/me")).data.user;
+  assert.deepEqual([me.hiddenTabs, me.startTab], [["stabilizacja", "kalorie"], "/nawyki"], "ustawienie siedzi na koncie");
+  assert.deepEqual((await a("GET", "/auth/me")).data.user.hiddenTabs, [], "inne konto bez zmian");
+  assert.equal((await b("PUT", "/auth/start-tab", { startTab: "/kalorie" })).status, 400, "start na ukrytej");
+  assert.equal((await b("PUT", "/auth/tabs", { hiddenTabs: ["stabilizacja", "nawyki", "kalorie", "miesnie"] })).status, 400);
+  assert.equal((await b("PUT", "/auth/tabs", { hiddenTabs: ["nie-ma"] })).status, 400);
+  assert.equal((await b("PUT", "/auth/tabs", { hiddenTabs: [] })).status, 200);
+  assert.equal((await b("PUT", "/auth/start-tab", { startTab: null })).status, 200);
+});

@@ -7,7 +7,7 @@ import { LoginScreen } from "./components/LoginScreen.jsx";
 import { Herring } from "./components/Herring.jsx";
 import { AppContext } from "./lib/appContext.js";
 import { FOOD_CATEGORIES } from "../../shared/foodCategories.mjs";
-import { TABS, HOME, START_OPTIONS, useRoute, calPath, habPath, stabPath } from "./lib/router.js";
+import { TABS, HOME, START_OPTIONS, useRoute, parseRoute, visibleTabs, homeFor, calPath, habPath, stabPath } from "./lib/router.js";
 import { nowHHMM } from "./lib/mealGap.js";
 import { calcFor as calcOn } from "./lib/calcRanges.js";
 import HabitsTab from "./tabs/Habits.jsx";
@@ -108,8 +108,16 @@ export default function App() {
   // aplikacja pyta „jak jest", zanim pokaże listy.
   // Goły "/" prowadzi na zakładkę startową z konta — znaną dopiero po
   // sprawdzeniu sesji, stąd null do tego czasu.
-  const { navigate, route }=useRoute(user?(user.startTab||HOME):null);
-  const mainTab=route.tab||"stabilizacja";
+  // Zakładki ukryte na koncie znikają z paska, a adres do nich (zakładka
+  // przeglądarki, stary skrót) przekierowuje na zakładkę startową.
+  const hiddenTabs=user?.hiddenTabs||[];
+  const tabs=visibleTabs(hiddenTabs);
+  const { navigate, route }=useRoute(user?homeFor(user.startTab,hiddenTabs):null);
+  const tabHidden=!!route.tab&&hiddenTabs.includes(route.tab);
+  useEffect(()=>{
+    if(user&&tabHidden)navigate(homeFor(user.startTab,hiddenTabs),{replace:true});
+  },[user,tabHidden]);
+  const mainTab=route.tab&&!tabHidden?route.tab:(tabs[0]||TABS[0]).key;
   const setMainTab=k=>navigate(TABS.find(t=>t.key===k)?.path||"/stabilizacja");
   // Nawyki mają trzy widoki — lista nawyków, grafik i cele — rozróżniane
   // adresem, żeby wstecz wracało z celów do nawyków, a cele dało się ustawić jako start.
@@ -121,6 +129,11 @@ export default function App() {
   const saveStartTab=path=>run(async()=>{
     const r=await api.setStartTab(path);
     setUser(u=>({...u,startTab:r.startTab}));
+  });
+  const toggleTabVisible=key=>run(async()=>{
+    const next=hiddenTabs.includes(key)?hiddenTabs.filter(k=>k!==key):[...hiddenTabs,key];
+    const r=await api.setHiddenTabs(next);
+    setUser(u=>({...u,hiddenTabs:r.hiddenTabs,startTab:r.startTab}));
   });
 
   // ── STABILIZACJA ──
@@ -946,13 +959,38 @@ export default function App() {
 
         {showSettings&&(
           <div className="rozwin" style={{background:"#161616",border:"1px solid #2a2a2a",borderRadius:12,padding:14,marginBottom:16}}>
-            <div style={{fontSize:13,fontWeight:700,color:"#f1f1f1"}}>Zakładka startowa</div>
+            <div id="tabs-visible-h" style={{fontSize:13,fontWeight:700,color:"#f1f1f1"}}>Widoczne zakładki</div>
+            <div style={{fontSize:11.5,color:INK.soft,margin:"4px 0 8px",lineHeight:1.5}}>
+              Odznaczone znikają z paska u góry. Dane zostają — wystarczy zaznaczyć z powrotem.
+            </div>
+            <div role="group" aria-labelledby="tabs-visible-h" style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"repeat(2,minmax(0,1fr))",gap:6}}>
+              {TABS.map(t=>{
+                const on=!hiddenTabs.includes(t.key);
+                const last=on&&tabs.length===1;
+                return(
+                  <label key={t.key} title={last?"Musi zostać co najmniej jedna zakładka":undefined}
+                    style={{display:"flex",alignItems:"center",gap:10,minHeight:44,padding:"0 12px",borderRadius:10,minWidth:0,
+                      border:`1px solid ${on?"#3a3a3a":"#262626"}`,background:on?"#1e1e1e":"transparent",
+                      cursor:last||saving?"default":"pointer",color:on?"#f1f1f1":INK.soft,fontSize:13,fontWeight:600}}>
+                    <input type="checkbox" checked={on} disabled={last||saving} onChange={()=>toggleTabVisible(t.key)}
+                      style={{width:18,height:18,margin:0,flexShrink:0,accentColor:"#4ade80",cursor:"inherit"}}/>
+                    <span style={{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{t.long}</span>
+                  </label>
+                );
+              })}
+            </div>
+            {tabs.length===1&&(
+              <div style={{fontSize:11.5,color:INK.soft,marginTop:6,lineHeight:1.5}}>Została jedna zakładka — pasek zakładek jest ukryty, aplikacja otwiera się od razu na niej.</div>
+            )}
+
+            {tabs.length>1&&(<>
+            <div style={{fontSize:13,fontWeight:700,color:"#f1f1f1",marginTop:16}}>Zakładka startowa</div>
             <div style={{fontSize:11.5,color:INK.soft,margin:"4px 0 10px",lineHeight:1.5}}>
               Tu otwiera się aplikacja ze skrótu na ekranie głównym. Zapisuje się na koncie — działa tak samo na każdym urządzeniu.
             </div>
             <div role="radiogroup" aria-label="Zakładka startowa" style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-              {START_OPTIONS.map(o=>{
-                const on=(user.startTab||HOME)===o.path;
+              {START_OPTIONS.filter(o=>!hiddenTabs.includes(parseRoute(o.path).tab)).map(o=>{
+                const on=homeFor(user.startTab,hiddenTabs)===o.path;
                 return(
                   <button key={o.path} role="radio" aria-checked={on} onClick={()=>{if(!on)saveStartTab(o.path===HOME?null:o.path);}}
                     style={{minHeight:44,padding:"4px 14px",borderRadius:22,cursor:on?"default":"pointer",fontSize:13,fontWeight:600,
@@ -962,6 +1000,7 @@ export default function App() {
                 );
               })}
             </div>
+            </>)}
           </div>
         )}
 
@@ -974,11 +1013,11 @@ export default function App() {
         )}
 
         {/* Main tabs */}
-        <div style={{display:"flex",gap:4,background:"#161616",borderRadius:10,padding:4,marginBottom:isMobile?16:20}}>
-          {TABS.map(({key:k,long,short})=>(
+        {tabs.length>1&&<nav aria-label="Zakładki" style={{display:"flex",gap:4,background:"#161616",borderRadius:10,padding:4,marginBottom:isMobile?16:20}}>
+          {tabs.map(({key:k,long,short})=>(
             <button key={k} onClick={()=>setMainTab(k)} aria-current={mainTab===k?"page":undefined} style={{flex:1,minWidth:0,background:mainTab===k?"#2a2a2a":"transparent",border:"none",borderRadius:8,padding:isMobile?"9px 2px":"8px 4px",color:mainTab===k?"#fff":INK.soft,fontWeight:600,cursor:"pointer",fontSize:isNarrow?11:isMobile?12:13,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{isMobile?short:long}</button>
           ))}
-        </div>
+        </nav>}
       </div>
 
       {/* mapa mięśni i licznik kalorii potrzebują więcej szerokości; nawyki

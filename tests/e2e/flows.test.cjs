@@ -286,6 +286,32 @@ test("sylwetka na mapie mięśni idzie za płcią z kalkulatora BMI", async () =
   assert.match(await label(), /męska/);
 });
 
+test("widoczne zakładki: odznaczona znika z paska, jedna zostawiona chowa pasek", async () => {
+  const bar = () => page.evaluate(() => [...document.querySelectorAll("nav[aria-label=Zakładki] button")].map(b => b.textContent.trim()));
+  const toggle = label => page.evaluate(l => { const el = [...document.querySelectorAll("label")].find(x => x.textContent.trim() === l); el?.querySelector("input")?.click(); return !!el; }, label);
+  await go("/kalorie/licznik");
+  await page.click("button[aria-label=Ustawienia]"); await sleep(300);
+  assert.ok(await toggle("Kalorie & BMI"));
+  assert.ok(await waitFor(async () => !(await bar()).includes("Kalorie")), "kalorie znikają z paska");
+  assert.ok(await waitFor(() => page.evaluate(() => location.pathname === "/stabilizacja")), "z ukrytej zakładki na startową");
+  await go("/kalorie");
+  assert.equal(await page.evaluate(() => location.pathname), "/stabilizacja", "adres ukrytej przekierowuje");
+  // Teraz odwrotnie: zostają same kalorie.
+  await page.click("button[aria-label=Ustawienia]"); await sleep(300);
+  assert.ok(await toggle("Kalorie & BMI")); await sleep(600);
+  for (const l of ["Stabilizacja", "Nawyki", "Mięśnie"]) { assert.ok(await toggle(l)); await sleep(600); }
+  assert.ok(await waitFor(async () => (await bar()).length === 0), "pasek schowany przy jednej zakładce");
+  assert.ok(await page.evaluate(() => [...document.querySelectorAll("label")].find(x => x.textContent.trim() === "Kalorie & BMI").querySelector("input").disabled), "ostatniej nie da się odznaczyć");
+  await go("/");
+  assert.match(await page.evaluate(() => location.pathname), /^\/kalorie/, "start na jedynej widocznej");
+  await page.reload({ waitUntil: "networkidle0" }); await sleep(600);
+  assert.equal((await bar()).length, 0, "ustawienie zostaje po przeładowaniu");
+  // Sprzątanie dla kolejnych testów.
+  await page.click("button[aria-label=Ustawienia]"); await sleep(300);
+  for (const l of ["Stabilizacja", "Nawyki", "Mięśnie"]) { assert.ok(await toggle(l)); await sleep(600); }
+  assert.ok(await waitFor(async () => (await bar()).length === 4), "wszystkie z powrotem");
+});
+
 test("bez błędów JS w trakcie", () => {
   assert.deepEqual(errors, []);
 });

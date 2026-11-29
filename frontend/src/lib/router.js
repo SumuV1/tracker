@@ -24,6 +24,17 @@ export const START_OPTIONS = [
   { path: "/miesnie",      label: "Mięśnie" },
 ];
 
+// Zakładki widoczne na koncie (`hiddenTabs` z users.hidden_tabs) i ścieżka,
+// na której aplikacja się otwiera: zakładka startowa, chyba że jest ukryta —
+// wtedy pierwsza widoczna. Ta sama reguła siedzi w PUT /api/auth/tabs.
+export const visibleTabs = (hidden = []) => TABS.filter(t => !hidden.includes(t.key));
+export function homeFor(startTab, hidden = []) {
+  const start = startTab || HOME;
+  const tab = parseRoute(start).tab;
+  if (tab && !hidden.includes(tab)) return start;
+  return (visibleTabs(hidden)[0] || TABS[0]).path;
+}
+
 // /kalorie ma dwie podstrony; bmiTab w kodzie nazywa je "bmi" i "tracker".
 const CAL_SUB = { profil: "bmi", licznik: "tracker" };
 const CAL_PATH = { bmi: "/kalorie/profil", tracker: "/kalorie/licznik" };

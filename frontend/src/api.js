@@ -67,6 +67,9 @@ export const api = {
   logout: () => request("/auth/logout", { method: "POST" }),
   // null = domyślna (stabilizacja)
   setStartTab: startTab => request("/auth/start-tab", { method: "PUT", body: { startTab } }),
+  // Klucze zakładek ukrytych na koncie; odpowiedź niesie też zakładkę startową,
+  // bo serwer przenosi ją, gdy wypadła z widoku.
+  setHiddenTabs: hiddenTabs => request("/auth/tabs", { method: "PUT", body: { hiddenTabs } }),
 
   habits: () => request("/habits"),
   addHabit: body => request("/habits", { method: "POST", body }),
